@@ -14,9 +14,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-try:  # imported as part of the package
+if __package__:
     from .versification import map_labels_to_vref_indices
-except ImportError:  # run as a script from this folder
+else:  # run as a script from this folder
     from versification import map_labels_to_vref_indices
 
 logger = logging.getLogger(__name__)
@@ -35,16 +35,19 @@ def load_vref_index(vref_path: str | Path = BUNDLED_VREF_PATH) -> dict[str, int]
         return {line.strip(): idx for idx, line in enumerate(f) if line.strip()}
 
 
-def load_vref_map(vref_path: str | Path = BUNDLED_VREF_PATH, versification: str = "English") -> dict[str, int]:
+def load_vref_map(
+    vref_path: str | Path = BUNDLED_VREF_PATH, versification: str = "English"
+) -> dict[str, tuple[int, ...]]:
     """
-    Map verse labels in ``versification`` (e.g. English "DAN 5:31") to their line in ``vref.txt``.
+    Map verse labels in ``versification`` (e.g. English "DAN 5:31") to their line(s) in ``vref.txt``.
 
     The keys are in that versification's canonical order, which ``parse_citation_string``
-    uses to expand ranges. Pass ``versification="Original"`` to use ``vref.txt``'s own labels.
+    uses to expand ranges. A verse that English splits differently maps to two lines.
+    Pass ``versification="Original"`` to use ``vref.txt``'s own labels.
     """
     vref_index = load_vref_index(vref_path)
     if versification == "Original":
-        return vref_index
+        return {label: (index,) for label, index in vref_index.items()}
     vref_map, unmapped = map_labels_to_vref_indices(vref_index, versification)
     if unmapped:
         logger.debug("%d %s verses have no line in %s, e.g. %s", len(unmapped), versification, vref_path, unmapped[:5])
@@ -125,7 +128,7 @@ def expand_compound_citations(citation: str) -> str:
     return "; ".join(expanded)
 
 
-def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
+def parse_citation_string(citation: str, vref_map: dict[str, tuple[int, ...]]) -> list[int]:
     """Sorted, de-duplicated vref indices for a normalized citation such as "DAN 5:31-6:3; 7:1"."""
     all_indices = []
     current_book = None
@@ -143,14 +146,14 @@ def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
             current_book = book
             current_chapter = chapter
             prefix = f"{book} {chapter}:"
-            all_indices.extend(i for ref, i in vref_map.items() if ref.startswith(prefix))
+            all_indices.extend(i for ref, ii in vref_map.items() if ref.startswith(prefix) for i in ii)
             continue
 
         m = re.fullmatch(r"([1-3]?[A-Z]+)", token)
         if m:
             book = m.group(1)
             current_book = book
-            all_indices.extend(i for ref, i in vref_map.items() if ref.startswith(f"{book} "))
+            all_indices.extend(i for ref, ii in vref_map.items() if ref.startswith(f"{book} ") for i in ii)
             continue
 
         m = re.fullmatch(r"([1-3]?[A-Z]+)?\s*(\d+:\d+)\s*-\s*([1-3]?[A-Z]+)?\s*(\d+:\d+)", token)
@@ -169,7 +172,7 @@ def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
                 labels = list(vref_map)
                 p1, p2 = labels.index(start_ref), labels.index(end_ref)
                 if p1 <= p2:
-                    all_indices.extend(vref_map[label] for label in labels[p1 : p2 + 1])
+                    all_indices.extend(i for label in labels[p1 : p2 + 1] for i in vref_map[label])
             continue
 
         parts = token.split(",")
@@ -200,14 +203,14 @@ def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
                 for v in verse_numbers:
                     ref = f"{book} {chapter}:{v}"
                     if ref in vref_map:
-                        all_indices.append(vref_map[ref])
+                        all_indices.extend(vref_map[ref])
 
     return sorted(set(all_indices))
 
 
 def citation_to_text_and_vrefs(
     citation: str,
-    vref_map: dict[str, int],
+    vref_map: dict[str, tuple[int, ...]],
     bible_verses: list[str],
     book_map: dict[str, str] | None = None,
 ) -> tuple[str, list[int]]:
@@ -223,7 +226,7 @@ def citation_to_text_and_vrefs(
     verses = [bible_verses[i] for i in vrefs if 0 <= i < len(bible_verses)]
     if citation and not vrefs:
         raise ValueError(f"Found no vrefs for citation {citation}. Expanded: {expanded}, Normalized: {normalized}")
-    return " ".join(verses), vrefs
+    return " ".join(verse for verse in verses if verse), vrefs  # skip blank lines, e.g. psalm titles
 
 
 def load_usfm_book_map(csv_path: str) -> dict[str, str]:

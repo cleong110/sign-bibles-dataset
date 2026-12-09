@@ -30,7 +30,8 @@ python -m sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.reversify_ebi
 Known gaps:
 - Verses the BSB omits, such as Matt 17:21 and Acts 8:37, are blank, as before.
 - The titles of the Psalms are not verses in English numbering, so their Original lines are blank. For example, `PSA 51:1-2` is blank and English Psalm 51:1 is on `PSA 51:3`.
-- English 2 Cor 13:14 ("The grace of the Lord Jesus Christ…") has no Original line in the Paratext versification files that `sil-machine` uses, so it is left out.
+- Four English verses each cover two Original verses: Num 26:1 (Original 25:19 and 26:1), 1 Sam 20:42 (20:42 and 21:1), 1 Kgs 22:43 (22:43 and 22:44) and 1 Chr 12:4 (12:4 and 12:5). The text can't be split, so it sits on the second line and the first is blank, as in eBible's 2023 extractions. A citation of the English verse returns both lines.
+- In 2 Cor 13, English 13:12-13 is Original 13:12 and English 13:14 is Original 13:13. `sil-machine`'s `eng.vrs` gets these wrong, so `versification.py` corrects them, along with the split verses.
 
 Once eBible re-extracts its corpus with working versification detection, this file can be replaced by eBible's own.
 

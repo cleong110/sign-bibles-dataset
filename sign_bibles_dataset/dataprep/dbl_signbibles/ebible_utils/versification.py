@@ -79,27 +79,53 @@ def change_versification(label: str, source: str, target: str) -> str:
     return str(ref)
 
 
+# English verses that sil-machine's eng.vrs maps incompletely.
+# - Split verses: one English verse covers two Original verses, and eng.vrs ("no support
+#   for splits yet") sends it to the second only. The first line is listed too.
+# - 2 Cor 13: English 13:12-13 is Original 13:12 and English 13:14 is Original 13:13;
+#   eng.vrs maps 13:13 to itself and leaves 13:14 out.
+_ENGLISH_TO_ORIGINAL_CORRECTIONS: dict[str, tuple[str, ...]] = {
+    "NUM 26:1": ("NUM 25:19", "NUM 26:1"),
+    "1SA 20:42": ("1SA 20:42", "1SA 21:1"),
+    "1KI 22:43": ("1KI 22:43", "1KI 22:44"),
+    "1CH 12:4": ("1CH 12:4", "1CH 12:5"),
+    "2CO 13:13": ("2CO 13:12",),
+    "2CO 13:14": ("2CO 13:13",),
+}
+
+
+def original_labels(label: str, source_versification: str) -> tuple[str, ...]:
+    """
+    The Original-versification verse or verses that a source verse covers.
+
+    >>> original_labels("1SA 20:42", "English")
+    ('1SA 20:42', '1SA 21:1')
+    """
+    if source_versification == "Original":
+        return (label,)
+    if source_versification == "English" and label in _ENGLISH_TO_ORIGINAL_CORRECTIONS:
+        return _ENGLISH_TO_ORIGINAL_CORRECTIONS[label]
+    return (change_versification(label, source_versification, "Original"),)
+
+
 def map_labels_to_vref_indices(
     vref_index: Mapping[str, int], source_versification: str
-) -> tuple[dict[str, int], list[str]]:
+) -> tuple[dict[str, tuple[int, ...]], list[str]]:
     """
-    Map every verse label of ``source_versification`` to its line in ``vref.txt``.
+    Map every verse label of ``source_versification`` to its line(s) in ``vref.txt``.
 
     ``vref_index`` maps Original-versification labels to their line numbers.
     Returns the mapping, in the source versification's canonical order, and the
-    labels that have no line. Several source verses can share one line, e.g.
-    English Acts 19:40 and 19:41 are both Original Acts 19:40.
+    labels that have no line. Several source verses can share one line (English
+    Acts 19:40 and 19:41 are both Original Acts 19:40), and a split verse has two
+    (English 1 Sam 20:42 is Original 20:42 and 21:1).
     """
-    mapped: dict[str, int] = {}
+    mapped: dict[str, tuple[int, ...]] = {}
     unmapped: list[str] = []
     for label in verse_labels(source_versification):
-        target = (
-            label
-            if source_versification == "Original"
-            else change_versification(label, source_versification, "Original")
-        )
-        if target in vref_index:
-            mapped[label] = vref_index[target]
+        indices = tuple(vref_index[t] for t in original_labels(label, source_versification) if t in vref_index)
+        if indices:
+            mapped[label] = indices
         else:
             unmapped.append(label)
     return mapped, unmapped
@@ -109,6 +135,10 @@ class ReversifiedLines(NamedTuple):
     lines: list[str]
     filled: list[str]
     missing: list[str]
+
+
+def _book(label: str) -> str:
+    return label.split(" ", 1)[0]
 
 
 def reversify_lines(
@@ -127,6 +157,10 @@ def reversify_lines(
     line in ``vref.txt`` were dropped from such files; ``fill`` can supply their text,
     keyed by source label.
 
+    The text of a split verse goes on the last of its Original lines, as in eBible's
+    correct extractions; the citation lookup returns both lines. Lines outside the
+    66-book canon (e.g. the deuterocanon) are copied unchanged.
+
     Returns the corrected lines, the source labels whose text came from ``fill``, and
     the source labels that still have no text.
     """
@@ -134,16 +168,22 @@ def reversify_lines(
         raise ValueError(f"{len(lines)} lines but {len(vref_labels)} vref labels")
     line_of = {label: i for i, label in enumerate(vref_labels)}
     fill = fill or {}
+    source_labels = verse_labels(source_versification)
+    canon_books = {_book(label) for label in source_labels}
 
-    out = [""] * len(vref_labels)
+    out = [
+        line.strip() if _book(label) not in canon_books else "" for line, label in zip(lines, vref_labels, strict=True)
+    ]
+    unread = {label for label in vref_labels if _book(label) in canon_books and lines[line_of[label]].strip()}
     filled: list[str] = []
     missing: list[str] = []
-    for label in verse_labels(source_versification):
+    for label in source_labels:
+        unread.discard(label)
         text = lines[line_of[label]].strip() if label in line_of else ""
         if not text and fill.get(label, "").strip():
             text = fill[label].strip()
             filled.append(label)
-        target = change_versification(label, source_versification, "Original")
+        target = original_labels(label, source_versification)[-1]
         if target not in line_of:
             if text:
                 logger.warning("No vref.txt line for %s (Original %s); dropping its text", label, target)
@@ -153,6 +193,13 @@ def reversify_lines(
             continue
         i = line_of[target]
         out[i] = f"{out[i]} {text}" if out[i] else text
+    if unread:
+        logger.warning(
+            "%d non-empty lines have no %s verse label and were dropped: %s",
+            len(unread),
+            source_versification,
+            sorted(unread, key=line_of.__getitem__)[:10],
+        )
     return ReversifiedLines(out, filled, missing)
 
 
