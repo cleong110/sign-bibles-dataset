@@ -43,12 +43,15 @@ def expand_range(start: str, end: str, order: list[str], position: Mapping[str, 
     return order[i : j + 1]
 
 
-def load_openbible_cross_references(path: Path, english_map: Mapping[str, int]) -> dict[frozenset[int], int]:
+def load_openbible_cross_references(
+    path: Path, english_map: Mapping[str, tuple[int, ...]]
+) -> dict[frozenset[int], int]:
     """
     Undirected verse pairs -> their highest OpenBible vote count.
 
     OpenBible uses English versification, so labels go through ``english_map`` (English label ->
-    line in ``vref.txt``, which uses the Original versification). Ranges are expanded to single verses.
+    its line or lines in ``vref.txt``, which uses the Original versification; a verse that English
+    splits differently has two). Ranges are expanded to single verses.
     """
     order = list(english_map)
     position = {label: i for i, label in enumerate(order)}
@@ -57,16 +60,17 @@ def load_openbible_cross_references(path: Path, english_map: Mapping[str, int]) 
         next(lines)  # header
         for line in lines:
             source, target, votes = line.rstrip("\n").split("\t")[:3]
-            source_index = english_map.get(osis_label(source))
-            if source_index is None:
+            sources = english_map.get(osis_label(source), ())
+            if not sources:
                 continue
             start, _, end = target.partition("-")
             for label in expand_range(osis_label(start), osis_label(end or start), order, position):
-                target_index = english_map.get(label)
-                if target_index is None or target_index == source_index:
-                    continue
-                pair = frozenset((source_index, target_index))
-                pairs[pair] = max(pairs.get(pair, int(votes)), int(votes))
+                for target_index in english_map.get(label, ()):
+                    for source_index in sources:
+                        if target_index == source_index:
+                            continue
+                        pair = frozenset((source_index, target_index))
+                        pairs[pair] = max(pairs.get(pair, int(votes)), int(votes))
     return pairs
 
 
@@ -95,7 +99,7 @@ def read_text_fabric_feature(path: Path) -> dict[int, str]:
     return values
 
 
-def load_aland_pericopes(n1904_dir: Path, english_map: Mapping[str, int]) -> dict[int, set[int]]:
+def load_aland_pericopes(n1904_dir: Path, english_map: Mapping[str, tuple[int, ...]]) -> dict[int, set[int]]:
     """Gospel verse (``vref.txt`` line) -> the Aland synopsis pericope numbers it falls in."""
     pericopes = read_text_fabric_feature(n1904_dir / "BOLcomplement/tf/1.0.0/AlandSynopEventNr.tf")
     books = read_text_fabric_feature(n1904_dir / "tf/1.0.0/book.tf")
@@ -106,8 +110,7 @@ def load_aland_pericopes(n1904_dir: Path, english_map: Mapping[str, int]) -> dic
         book = N1904_TO_USFM.get(books.get(node, ""))
         if not pericope or book is None:
             continue
-        vref = english_map.get(f"{book} {chapters[node]}:{verses[node]}")
-        if vref is not None:
+        for vref in english_map.get(f"{book} {chapters[node]}:{verses[node]}", ()):
             by_verse[vref].add(int(pericope))
     return dict(by_verse)
 

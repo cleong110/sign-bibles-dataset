@@ -43,8 +43,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     relations = load_relations(args.data_dir, load_vref_books())
     line = {name: i for i, name in enumerate(VREF_PATH.read_text(encoding="utf-8").splitlines())}
     labels = pd.read_csv(HAND_LABELS)
-    labelled = [(line[q], line[n]) for q, n in zip(labels["query"], labels["negative_verse"], strict=True)]
-    same_content = (labels["label"] == SAME_CONTENT).to_numpy()
+    labels["pair"] = [(line[q], line[n]) for q, n in zip(labels["query"], labels["negative_verse"], strict=True)]
 
     rows, flagged = [], {}
     for model in args.models:
@@ -60,8 +59,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         a, b = rng.choice(vrefs, RANDOM_PAIRS), rng.choice(vrefs, RANDOM_PAIRS)
         random_pairs = similarities([(x, y) for x, y in zip(a, b, strict=True) if x != y])
         cutoff = float(np.percentile(random_pairs, 99.9))
-        hand = similarities(labelled)
-        per_query = pd.read_parquet(args.out / f"negatives_{tag}.parquet").groupby("query_id")["max_sim"].max()
+        # Only the labelled pairs this model has both verses of, so that scores and labels stay aligned.
+        usable = labels[[a in embeddings and b in embeddings for a, b in labels["pair"]]]
+        hand = similarities(usable["pair"])
+        same_content = (usable["label"] == SAME_CONTENT).to_numpy()
+        negatives = pd.read_parquet(args.out / f"negatives_{tag}.parquet", columns=["task", "query_id", "max_sim"])
+        per_query = negatives[negatives["task"] == "video"].groupby("query_id")["max_sim"].max()
         flagged[tag] = set(per_query[per_query >= cutoff].index)
         rows.append(
             {"model": tag, "random median": np.median(random_pairs), "random 99.9th pct": cutoff,
@@ -71,7 +74,7 @@ def main(argv: Sequence[str] | None = None) -> None:
              "AUC xref5 vs random": auc(
                  similarities([p for p, v in relations.cross_references.items() if v >= 5]), random_pairs),
              "AUC hand same-content vs rest": auc(hand[same_content], hand[~same_content]),
-             "% queries with a negative >= 0.85": 100 * (per_query >= 0.85).mean()}
+             "% video queries with a negative >= 0.85": 100 * (per_query >= 0.85).mean()}
         )  # fmt: skip
     print(pd.DataFrame(rows).round(3).to_string(index=False))
     tags = list(flagged)

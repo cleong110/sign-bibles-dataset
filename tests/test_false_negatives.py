@@ -16,7 +16,8 @@ from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.parallels im
 )
 
 ORDER = ["GEN 1:1", "GEN 1:2", "GEN 1:3", "JHN 1:1"]
-ENGLISH_MAP = {label: i for i, label in enumerate(ORDER)}
+ENGLISH_MAP = {label: (i,) for i, label in enumerate(ORDER)}
+POSITION = {label: i for i, label in enumerate(ORDER)}
 
 
 def test_osis_label():
@@ -35,7 +36,7 @@ def test_osis_label():
     ],
 )
 def test_expand_range(start, end, expected):
-    assert expand_range(start, end, ORDER, ENGLISH_MAP) == expected
+    assert expand_range(start, end, ORDER, POSITION) == expected
 
 
 def test_cross_references_are_undirected_expanded_and_keep_the_highest_votes(tmp_path):
@@ -151,3 +152,15 @@ def test_grade_marks_aland_and_near_identical_negatives():
         }
     )
     assert grade(candidates, negatives).tolist() == [2, 1, 1, 0, 2]
+
+
+def test_a_verse_english_splits_differently_links_each_of_its_lines(tmp_path):
+    path = tmp_path / "cross_references.txt"
+    path.write_text("header\nGen.1.1\tJohn.1.1\t4\n", encoding="utf-8")
+    pairs = load_openbible_cross_references(path, {"GEN 1:1": (0, 1), "JHN 1:1": (7,)})
+    assert pairs == {frozenset({0, 7}): 4, frozenset({1, 7}): 4}
+
+
+def test_empty_relevance_grades_are_an_error():
+    with pytest.raises(ValueError, match="empty rows"):
+        evaluate_rankings(_candidates([2, None, 0]), _ranking("pos", "parallel", "other"))

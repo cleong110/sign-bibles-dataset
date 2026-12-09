@@ -90,6 +90,8 @@ def evaluate_rankings(
     ranked_by_query = {query_id: list(group) for query_id, group in ordered.groupby("query_id")["candidate_id"]}
 
     graded = RELEVANCE in candidates.columns
+    if graded and candidates[RELEVANCE].isna().any():
+        raise ValueError(f"The {RELEVANCE!r} column has empty rows; rerun false_negatives/grade.py on this file")
     rows, rankings, gains = [], [], []
     for query_id, group in candidates.groupby("query_id", sort=True):
         allowed = set(group["candidate_id"])

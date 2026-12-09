@@ -85,7 +85,8 @@ MRR, MAP, precision and recall count only the candidate that contains the verse.
 graded relevance from a `relevance` column, if the candidates file has one: 2 = contains the verse,
 1 = tells the same event or has nearly the same wording, 0 = other. `false_negatives/grade.py` adds that
 column (see [`false_negatives/`](false_negatives/README.md)). Without it, NDCG@10 uses only the relevant
-candidate. Report NDCG@10 next to MRR.
+candidate. Report NDCG@10 next to MRR. (The `NDCG` column, without a cutoff, is binary like the other
+metrics.)
 
 ## On the published data (December 2026)
 

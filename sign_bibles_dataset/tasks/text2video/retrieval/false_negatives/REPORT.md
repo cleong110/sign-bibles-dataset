@@ -52,11 +52,11 @@ bge-base-en-v1.5 is a widely used general English embedding model of moderate si
 The measurement was repeated with all-MiniLM-L6-v2, which the OSB paper's text-similarity figures use,
 and Qwen3-Embedding-0.6B, a larger and more recent model:
 
-| Model | Size | Random pairs, median / 99.9th pct | AUC, Aland parallels vs random | AUC, 20+ vote cross-refs vs random | AUC, hand-labelled same content vs rest | Queries with a negative at 0.85+ |
+| Model | Size | Random pairs, median / 99.9th pct | AUC, Aland parallels vs random | AUC, 20+ vote cross-refs vs random | AUC, hand-labelled same content vs rest | Video queries with a negative at 0.85+ |
 |---|---|---|---|---|---|---|
 | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | 22M | 0.24 / 0.64 | 0.76 | 0.88 | 0.88 | 0.11% |
-| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.91 | 0.23% |
-| [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) (int8 ONNX) | 600M | 0.34 / 0.66 | 0.78 | 0.92 | 0.95 | 0.13% |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.91 | 0.20% |
+| [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) (int8 ONNX) | 600M | 0.34 / 0.66 | 0.78 | 0.92 | 0.95 | 0.12% |
 
 AUC is the chance that a pair from the named group scores above a random pair (0.5 = no separation).
 Random pairs are 50,000 pairs of verses that occur in the tasks.
