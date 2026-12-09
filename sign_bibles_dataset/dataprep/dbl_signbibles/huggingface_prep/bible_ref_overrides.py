@@ -1,11 +1,14 @@
 """
-Bible references for videos whose DBL ``metadata.xml`` gives none, kept in ``data/bible_ref_overrides``.
+Bible references that fill in or correct DBL's, kept in ``data/bible_ref_overrides``.
 
 Each ``<project slug>.csv`` has one row per video: ``video`` (the lowercased file stem, as in the
 WebDataset keys), ``bible-ref``, and ``evidence`` (where the reference came from). The file is named
 for the project as ``WebDatasetCreator`` slugs it, e.g.
 ``chronological_bible_translation_in_south_sudanese_sign_language.csv``.
-``prepare_webdataset`` uses an override only where ``metadata.xml`` has no reference.
+``prepare_webdataset`` uses an override in place of the ``metadata.xml`` reference, which it keeps in
+``dbl-bible-ref`` when the two differ (see ``resolve_bible_ref``). Most overrides fill in videos with no
+reference. Some correct one that evidence shows is wrong, such as CBS story 5 (Noah), whose DBL reference
+leaves out Genesis 6.
 
 Usage:
     python -m sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.bible_ref_overrides check
@@ -62,6 +65,22 @@ def _project_overrides(slug: str, root: Path) -> dict[str, str]:
 def override_for(project_name: str, video_path: Path, root: Path = OVERRIDES_DIR) -> str:
     """The override reference for a video, or an empty string if there is none."""
     return _project_overrides(project_slug(project_name), root).get(video_path.stem.lower(), "")
+
+
+def resolve_bible_ref(dbl_ref: str, project_name: str, video_path: Path, root: Path = OVERRIDES_DIR) -> tuple[str, str]:
+    """
+    The reference to use for a video, and DBL's reference if the override replaced a different one.
+
+    An override wins over DBL's reference. The second value is empty unless DBL gave a reference that
+    the override changed, so a correction keeps DBL's original next to it.
+    """
+    override = override_for(project_name, video_path, root)
+    if not override:
+        return dbl_ref, ""
+    replaced = dbl_ref if dbl_ref and dbl_ref != override else ""
+    if replaced:
+        logger.info("%s: override %r replaces DBL reference %r", video_path.name, override, dbl_ref)
+    return override, replaced
 
 
 def check(root: Path = OVERRIDES_DIR) -> int:

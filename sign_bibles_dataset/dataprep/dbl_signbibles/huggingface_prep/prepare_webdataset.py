@@ -33,7 +33,7 @@ from sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.vref_lookup import
     load_bible_lines,
     load_vref_map,
 )
-from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.bible_ref_overrides import override_for
+from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.bible_ref_overrides import resolve_bible_ref
 from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.dbl_sign_downloader import (
     DBLSignDownloader,
 )
@@ -531,9 +531,11 @@ def process_without_gui(args):
         video_info.update(get_video_info_with_opencv(video_path))
 
         meta_xml = video_path.parent / "metadata.xml"
-        video_info["bible-ref"] = parse_metadata_to_bible_ref(meta_xml, video_path.name) or override_for(
-            video_info["project_name"], video_path
+        video_info["bible-ref"], dbl_ref = resolve_bible_ref(
+            parse_metadata_to_bible_ref(meta_xml, video_path.name), video_info["project_name"], video_path
         )
+        if dbl_ref:
+            video_info["dbl-bible-ref"] = dbl_ref
         video_info["transcripts"], video_info["biblenlp-vref"] = build_transcripts(
             video_path=video_path,
             bible_ref=video_info["bible-ref"],

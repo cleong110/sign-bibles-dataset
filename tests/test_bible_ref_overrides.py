@@ -12,6 +12,7 @@ from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.bible_ref_over
     override_for,
     project_slug,
     read_overrides,
+    resolve_bible_ref,
 )
 
 SSSL = "Chronological Bible Translation in South Sudanese Sign Language"
@@ -66,3 +67,24 @@ def test_bundled_south_sudanese_overrides():
     refs = read_overrides(OVERRIDES_DIR / f"{project_slug(SSSL)}.csv")
     assert len(refs) == 481
     assert all(video.split("-", 1)[0] in {"fgh", "sgh"} for video in refs)
+
+
+def test_resolve_bible_ref_prefers_override_and_keeps_dbl(tmp_path):
+    write(tmp_path / f"{project_slug(SSSL)}.csv", [("a", "GEN 6:1-22,7:1-24", "test"), ("b", "GEN 1:1", "test")])
+    assert resolve_bible_ref("GEN 7:1-24", SSSL, Path("/v/A.mp4"), root=tmp_path) == ("GEN 6:1-22,7:1-24", "GEN 7:1-24")
+    assert resolve_bible_ref("", SSSL, Path("/v/a.mp4"), root=tmp_path) == ("GEN 6:1-22,7:1-24", "")
+    assert resolve_bible_ref("GEN 1:1", SSSL, Path("/v/b.mp4"), root=tmp_path) == ("GEN 1:1", "")
+    assert resolve_bible_ref("GEN 2:1", SSSL, Path("/v/none.mp4"), root=tmp_path) == ("GEN 2:1", "")
+
+
+CBS_NOAH = "GEN 6:1-22,7:1-24,8:1-22,9:1-17"
+
+
+def test_bundled_cbs_noah_corrections():
+    files = [p for p in OVERRIDES_DIR.glob("*.csv") if "south_sudanese" not in p.name]
+    assert len(files) == 11
+    for path in files:
+        refs = read_overrides(path)
+        assert len(refs) == 5, path.name
+        assert all(video.startswith("cbs-005-") for video in refs), path.name
+        assert set(refs.values()) == {CBS_NOAH}, path.name
