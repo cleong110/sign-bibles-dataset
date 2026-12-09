@@ -114,8 +114,9 @@ default seed:
 
 A random negative can still be relevant in meaning: another Gospel's telling of the same event, a
 quotation, or a repeated formula ("He who has an ear, let him hear"). We measured how often this
-happens in the default candidate sets (English BSB text of each query verse against the verses of its
-9 negatives):
+happens in the default candidate sets, comparing the English BSB text of each query verse with the
+verses of its 9 negatives. The code and the full report are in [`false_negatives/`](false_negatives/REPORT.md).
+
 
 * **Near-duplicates are rare.** At most 0.3% of queries have a negative whose verse text is nearly the
   same as the query's (sentence-embedding cosine similarity of 0.85 or more). The share is the same with
