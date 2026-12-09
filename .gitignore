@@ -207,3 +207,5 @@ webdataset
 *.pdf
 
 wandb/
+# Bible-reference overrides are tracked
+!data/bible_ref_overrides/*.csv
