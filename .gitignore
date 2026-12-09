@@ -207,3 +207,5 @@ webdataset
 *.pdf
 
 wandb/
+# Hand-made ASL verse-segment annotations are tracked
+!data/ase_verse_segments/**/*.csv
