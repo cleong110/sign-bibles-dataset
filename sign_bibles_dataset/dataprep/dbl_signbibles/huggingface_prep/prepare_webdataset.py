@@ -11,7 +11,7 @@ This script:
 """
 
 import argparse
-import datetime
+from datetime import datetime
 import io
 import json
 import logging
