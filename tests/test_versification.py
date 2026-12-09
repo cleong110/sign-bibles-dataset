@@ -104,7 +104,26 @@ def test_two_english_verses_on_one_original_line(vref_index, vref_map, bible_lin
 
 
 def test_original_versification_uses_vref_labels_directly(vref_index):
-    assert load_vref_map(versification="Original") == vref_index
+    assert load_vref_map(versification="Original") == {label: (i,) for label, i in vref_index.items()}
+
+
+@pytest.mark.parametrize(
+    ("citation", "original_refs", "text_start"),
+    [
+        # Split verses: the English verse covers two Original lines, and the text sits on the second.
+        ("1SA 20:42", ["1SA 20:42", "1SA 21:1"], "And Jonathan said to David"),
+        ("NUM 26:1", ["NUM 25:19", "NUM 26:1"], "After the plague"),
+        ("1KI 22:43", ["1KI 22:43", "1KI 22:44"], "And Jehoshaphat walked"),
+        ("1CH 12:4", ["1CH 12:4", "1CH 12:5"], "Ishmaiah the Gibeonite"),
+        # English 2 Cor 13:12-14 is Original 13:12-13.
+        ("2CO 13:12-13", ["2CO 13:12"], "Greet one another with a holy kiss. All the saints"),
+        ("2CO 13:14", ["2CO 13:13"], "The grace of the Lord Jesus Christ"),
+    ],
+)
+def test_verses_that_eng_vrs_maps_incompletely(citation, original_refs, text_start, vref_index, vref_map, bible_lines):
+    text, indices = citation_to_text_and_vrefs(citation, vref_map, bible_lines)
+    assert _original_labels(vref_index, indices) == original_refs
+    assert text.startswith(text_start)
 
 
 def test_bundled_bible_is_in_original_versification(vref_index, bible_lines):
@@ -129,6 +148,21 @@ def test_reversify_moves_english_numbered_text(vref_index):
     assert result.lines[vref_index["MAL 3:19"]] == ""
     assert "MAL 4:1" in result.missing
     assert looks_like_original_versification(result.lines, vref_index) is True
+
+
+def test_reversify_keeps_deuterocanon_lines(vref_index):
+    labels = list(vref_index)
+    lines = [""] * len(labels)
+    lines[vref_index["TOB 1:1"]] = "The book of the words of Tobit"
+    assert reversify_lines(lines, labels).lines[vref_index["TOB 1:1"]] == "The book of the words of Tobit"
+
+
+def test_reversify_warns_about_text_it_cannot_place(vref_index, caplog):
+    labels = list(vref_index)
+    lines = [""] * len(labels)
+    lines[vref_index["DAN 6:29"]] = "a verse English numbering does not have"
+    reversify_lines(lines, labels)
+    assert "DAN 6:29" in caplog.text
 
 
 def test_nt_only_bible_cannot_be_judged(vref_index):

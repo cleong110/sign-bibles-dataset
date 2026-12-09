@@ -412,7 +412,7 @@ def resolve_bible_text_path(bible_text: Path | None, ebible_corpus_path: Path, e
 def build_transcripts(
     video_path: Path,
     bible_ref: str,
-    vref_map: dict[str, int],
+    vref_map: dict[str, tuple[int, ...]],
     bible_verses: list[str],
     ebible_version_metadata: dict[str, Any],
     total_frames: int,
