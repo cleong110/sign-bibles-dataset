@@ -13,7 +13,7 @@ Example, rebuilding the bundled BSB (see data/README.md)::
 
     python -m sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.reversify_ebible_text
         ebible/corpus/eng-engbsb.txt ebible/metadata/vref.txt data/eng-engbsb.txt
-        --fill-usfm bsb-wikidata/bsb_usfm_original
+        --fill-usfm engbsb_usfm/ --usfm-pattern "*.usfm"
 """
 
 from __future__ import annotations

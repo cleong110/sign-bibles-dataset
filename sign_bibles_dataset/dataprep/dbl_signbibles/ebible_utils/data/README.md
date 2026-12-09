@@ -16,7 +16,7 @@ eBible's own `corpus/eng-engbsb.txt` can't be used as it is. eBible's versificat
 
 This copy was built from two sources:
 - eBible's file (sha256 `27feb880…bca9545`, identical at `c531ff2`), with every verse moved to its Original line. For example, English Daniel 5:31 is now on `DAN 6:1` and English Malachi 4:1 on `MAL 3:19`.
-- The 136 dropped verses, taken from the BSB USFM in [BrianMacIntosh/bsb-wikidata](https://github.com/BrianMacIntosh/bsb-wikidata), `bsb_usfm_original/` at `d101439`. The project says that text is unchanged from the BSB.
+- The 136 dropped verses, taken from eBible's own BSB USFM, https://ebible.org/Scriptures/engbsb_usfm.zip (files dated 2026-12-08).
 
 The command:
 
@@ -24,7 +24,7 @@ The command:
 python -m sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.reversify_ebible_text \
     ebible/corpus/eng-engbsb.txt ebible/metadata/vref.txt \
     sign_bibles_dataset/dataprep/dbl_signbibles/ebible_utils/data/eng-engbsb.txt \
-    --fill-usfm bsb-wikidata/bsb_usfm_original
+    --fill-usfm engbsb_usfm/ --usfm-pattern "*.usfm"
 ```
 
 Known gaps:
