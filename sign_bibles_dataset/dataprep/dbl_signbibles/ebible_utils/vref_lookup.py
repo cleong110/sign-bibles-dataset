@@ -1,23 +1,54 @@
 # vref_lookup.py
+"""
+Turn Bible citations such as "Daniel 5:31-6:3" into eBible verse text and vref indices.
+
+A vref index is a line number in eBible's ``metadata/vref.txt``, which lists verses
+in the Original versification. Citations are read in the versification of their
+source (English by default) and converted, so English Daniel 5:31 gets the index of
+Original DAN 6:1. See ``versification.py``.
+"""
+
 import csv
+import logging
 import re
 from functools import lru_cache
 from pathlib import Path
 
-BOOK_MAP_PATH = Path(__file__).parent / "data" / "usfm_book_identifiers.csv"
-# For convenience, originally from the ebible corpus
-BUNDLED_BIBLE_PATH = Path(__file__).parent / "data" / "eng-engbsb.txt"
+try:  # imported as part of the package
+    from .versification import map_labels_to_vref_indices
+except ImportError:  # run as a script from this folder
+    from versification import map_labels_to_vref_indices
+
+logger = logging.getLogger(__name__)
+
+DATA_DIR = Path(__file__).parent / "data"
+BOOK_MAP_PATH = DATA_DIR / "usfm_book_identifiers.csv"
+# An unedited copy of eBible's metadata/vref.txt (see data/README.md).
+BUNDLED_VREF_PATH = DATA_DIR / "vref.txt"
+# The eBible BSB, converted to Original versification (see data/README.md).
+BUNDLED_BIBLE_PATH = DATA_DIR / "eng-engbsb.txt"
 
 
-def load_vref_map(vref_path: str) -> dict[str, int]:
+def load_vref_index(vref_path: str | Path = BUNDLED_VREF_PATH) -> dict[str, int]:
+    """Map each label in ``vref.txt`` (Original versification) to its line number."""
     with open(vref_path, encoding="utf-8") as f:
-        vref_map = {line.strip(): idx for idx, line in enumerate(f) if line.strip()}
-        if "DAN 5:31" not in vref_map and "DAN 6:1" in vref_map:
-            # TODO: replace with a proper versification mapping (BibleNLP/sign-bibles-dataset#46).
-            # English DAN 5:31 is DAN 6:1 in the Original versification used by vref.txt, and
-            # other verses differ the same way. See also BibleNLP/ebible#43 and #69.
-            vref_map["DAN 5:31"] = vref_map["DAN 6:1"]
-        return vref_map
+        return {line.strip(): idx for idx, line in enumerate(f) if line.strip()}
+
+
+def load_vref_map(vref_path: str | Path = BUNDLED_VREF_PATH, versification: str = "English") -> dict[str, int]:
+    """
+    Map verse labels in ``versification`` (e.g. English "DAN 5:31") to their line in ``vref.txt``.
+
+    The keys are in that versification's canonical order, which ``parse_citation_string``
+    uses to expand ranges. Pass ``versification="Original"`` to use ``vref.txt``'s own labels.
+    """
+    vref_index = load_vref_index(vref_path)
+    if versification == "Original":
+        return vref_index
+    vref_map, unmapped = map_labels_to_vref_indices(vref_index, versification)
+    if unmapped:
+        logger.debug("%d %s verses have no line in %s, e.g. %s", len(unmapped), versification, vref_path, unmapped[:5])
+    return vref_map
 
 
 def load_bible_lines(bible_path: str) -> list[str]:
@@ -95,6 +126,7 @@ def expand_compound_citations(citation: str) -> str:
 
 
 def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
+    """Sorted, de-duplicated vref indices for a normalized citation such as "DAN 5:31-6:3; 7:1"."""
     all_indices = []
     current_book = None
     current_chapter = None
@@ -132,9 +164,12 @@ def parse_citation_string(citation: str, vref_map: dict[str, int]) -> list[int]:
             start_ref = f"{current_book} {start}"
             end_ref = f"{book2} {end}"
             if start_ref in vref_map and end_ref in vref_map:
-                i1, i2 = vref_map[start_ref], vref_map[end_ref]
-                if i1 <= i2:
-                    all_indices.extend(range(i1, i2 + 1))
+                # Expand by the map's own verse order, not by vref index: in another
+                # versification, consecutive verses need not have consecutive indices.
+                labels = list(vref_map)
+                p1, p2 = labels.index(start_ref), labels.index(end_ref)
+                if p1 <= p2:
+                    all_indices.extend(vref_map[label] for label in labels[p1 : p2 + 1])
             continue
 
         parts = token.split(",")

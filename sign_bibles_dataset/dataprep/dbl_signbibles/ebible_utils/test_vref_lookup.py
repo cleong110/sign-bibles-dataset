@@ -115,8 +115,8 @@ def resources():
         ("1 Samuel 17:54,57-58", ["1SA 17:54", "1SA 17:57", "1SA 17:58"]),
         (
             "Daniel 5:31-6:3",
-            ["DAN 5:31", "DAN 6:2", "DAN 6:3"],
-        ),  # special case, versification is weird
+            ["DAN 5:31", "DAN 6:1", "DAN 6:2", "DAN 6:3"],
+        ),  # English numbering; Original DAN 6:1-4 (see versification.py)
         (
             "GEN 6:3,5-22,7:1-24,8:1-22,9:1-17",
             [
