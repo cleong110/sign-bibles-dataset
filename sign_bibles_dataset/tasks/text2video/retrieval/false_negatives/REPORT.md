@@ -169,7 +169,12 @@ absolute similarity is compressed for Bible verses (random pairs sit at a median
 a benchmark with a single positive should state its relevance definition, or carry graded labels, so
 that a system ranking a parallel passage second is not scored as wrong.
 
-## Options (not decided)
+## Options
+
+A and B are adopted: the retrieval README states the relevance definition and these rates, and
+`grade.py` adds graded relevance, which `evaluate.py` uses for NDCG@10. On the default candidate sets
+67 of 24,609 video queries (0.3%) get a negative graded 1, so random NDCG@10 is the same with or
+without grades (0.456). C and D are not implemented.
 
 | Option | Change | What it buys |
 |---|---|---|

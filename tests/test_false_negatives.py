@@ -2,7 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from sign_bibles_dataset.tasks.text2video.retrieval.evaluate import evaluate_rankings, graded_ndcg
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.compare_models import HAND_LABELS, auc
+from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.grade import grade
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.measure import summarise
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.parallels import (
     aland_parallel_pairs,
@@ -93,3 +95,59 @@ def test_hand_labels_ship_with_the_package():
     labels = pd.read_csv(HAND_LABELS)
     assert len(labels) == 48
     assert set(labels["label"]) == {"A", "B", "C", "D"}
+
+
+def _candidates(relevance=None):
+    df = pd.DataFrame(
+        {
+            "task": "video",
+            "query_id": "q",
+            "subset": "ase",
+            "split": "test",
+            "candidate_id": ["pos", "parallel", "other"],
+            "relevant": [True, False, False],
+        }
+    )
+    if relevance is not None:
+        df["relevance"] = relevance
+    return df
+
+
+def _ranking(*candidate_ids):
+    return pd.DataFrame({"query_id": "q", "rank": range(len(candidate_ids)), "candidate_id": candidate_ids})
+
+
+def test_graded_ndcg_rewards_a_parallel_ranked_above_an_unrelated_video():
+    graded = _candidates([2, 1, 0])
+    parallel_second = evaluate_rankings(graded, _ranking("pos", "parallel", "other"))["NDCG@10"].item()
+    parallel_last = evaluate_rankings(graded, _ranking("pos", "other", "parallel"))["NDCG@10"].item()
+    assert parallel_second == pytest.approx(1.0)
+    assert parallel_last < parallel_second
+    # MRR only counts the candidate that contains the verse.
+    assert evaluate_rankings(graded, _ranking("parallel", "pos", "other"))["MRR"].item() == 0.5
+
+
+def test_ndcg_without_grades_counts_only_the_relevant_candidate():
+    binary = evaluate_rankings(_candidates(), _ranking("pos", "other", "parallel"))["NDCG@10"].item()
+    assert binary == pytest.approx(1.0)
+    assert graded_ndcg([["b", "a"]], [{"a": 2, "b": 0}])[0] == pytest.approx(1 / np.log2(3))
+    assert graded_ndcg([[]], [{"a": 2}]) == [0.0]
+
+
+def test_grade_marks_aland_and_near_identical_negatives():
+    candidates = pd.DataFrame(
+        {
+            "query_id": ["q1"] * 4 + ["q2"],
+            "candidate_id": ["pos", "aland", "close", "far", "aland"],
+            "relevant": [True, False, False, False, True],
+        }
+    )
+    negatives = pd.DataFrame(
+        {
+            "query_id": ["q1", "q1", "q1"],
+            "candidate_id": ["aland", "close", "far"],
+            "aland_vref": ["MRK 1:1", None, None],
+            "max_sim": [0.2, 0.9, 0.84],
+        }
+    )
+    assert grade(candidates, negatives).tolist() == [2, 1, 1, 0, 2]

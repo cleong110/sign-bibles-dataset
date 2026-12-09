@@ -25,6 +25,8 @@ python -m $M.false_negatives.measure $ARGS            # bge-base-en-v1.5, ~3 min
 python -m $M.false_negatives.measure $ARGS --model sentence-transformers/all-MiniLM-L6-v2
 python -m $M.false_negatives.measure $ARGS --model Qwen/Qwen3-Embedding-0.6B-Q
 python -m $M.false_negatives.mined $ARGS
+python -m $M.false_negatives.grade --tasks-dir tasks --negatives fn_out/negatives_bge-base-en-v1.5.parquet \
+    --output-dir tasks_graded                         # adds the relevance column for NDCG@10
 python -m $M.false_negatives.compare_models BAAI/bge-base-en-v1.5 \
     sentence-transformers/all-MiniLM-L6-v2 Qwen/Qwen3-Embedding-0.6B-Q --data-dir fn_data --out fn_out
 ```
@@ -34,6 +36,7 @@ python -m $M.false_negatives.compare_models BAAI/bge-base-en-v1.5 \
 | `data.py` | downloads the OpenBible cross-references and the N1904 Aland synopsis features | |
 | `measure.py` | flags every (query, negative) pair; prints the share of queries with a flagged negative | `negatives_<model>.parquet`, `summary_<model>.csv`, `calibration_<model>.json`, `emb_<model>.npz` |
 | `mined.py` | the 9 most similar videos per query as mined negatives; parallels across splits | `mined_video_<model>.parquet`, `cross_split_<model>.parquet` |
+| `grade.py` | adds graded `relevance` (2 / 1 / 0) to the candidate files | (its own `--output-dir`) |
 | `compare_models.py` | how well each model separates known parallels from random pairs; agreement | |
 | `parallels.py` | loads the relation lists as `vref.txt` lines | |
 

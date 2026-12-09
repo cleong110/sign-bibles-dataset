@@ -9,6 +9,11 @@ Draft implementation of the two retrieval tasks, built from dataset metadata onl
 
 Negatives never contain the query verse.
 
+**What counts as relevant.** A candidate is relevant when it signs the query verse, by its verse
+references. Each query has exactly one. A negative can still be related in meaning (another Gospel's
+telling of the same event, a quotation, a repeated formula); these are rare, and are measured below
+(see "False negatives and hard negatives").
+
 ## Which videos are candidates
 
 Most of the dataset is Chronological Bible Translation (CBT). Each CBT story comes as numbered parts:
@@ -76,6 +81,12 @@ python -m sign_bibles_dataset.tasks.text2video.retrieval.evaluate candidates.csv
 Results are reported per task, subset and split. With 10 candidates and one relevant, random ranking
 gives MRR of about 0.29 and recall@5 of 0.5.
 
+MRR, MAP, precision and recall count only the candidate that contains the verse. `NDCG@10` also takes
+graded relevance from a `relevance` column, if the candidates file has one: 2 = contains the verse,
+1 = tells the same event or has nearly the same wording, 0 = other. `false_negatives/grade.py` adds that
+column (see [`false_negatives/`](false_negatives/README.md)). Without it, NDCG@10 uses only the relevant
+candidate. Report NDCG@10 next to MRR.
+
 ## On the published data (December 2026)
 
 Built from the metadata of all 1,653 shards of `bible-nlp/sign-bibles` (8,103 samples), with the
@@ -133,6 +144,8 @@ verses of its 9 negatives. The code and the full report are in [`false_negatives
 * The models disagree on borderline pairs (37 to 40% overlap), so similarity should suggest
   candidates for a check, not set relevance labels.
 
-Options, not yet implemented: graded relevance (parallels scored as partly relevant, with nDCG next to
-MRR) for evaluation, and mined, filtered hard negatives for training only. This concerns semantic
+Graded relevance is implemented (see "Evaluating"). On the default candidate sets it grades a negative 1
+for 67 of 24,609 video queries (0.3%), so random NDCG@10 is the same graded or not (0.456). It matters for
+systems that rank parallels highly, not for random ones. Mined, filtered hard negatives for training
+only are not implemented. This concerns semantic
 retrieval; searching for a particular sign would not have the problem, but OSB has no sign-level labels.
