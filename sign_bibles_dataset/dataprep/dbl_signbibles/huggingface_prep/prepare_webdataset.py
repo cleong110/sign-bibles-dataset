@@ -32,6 +32,7 @@ from sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.vref_lookup import
     citation_to_text_and_vrefs,
     load_bible_lines,
     load_vref_map,
+    repair_backwards_verse_range,
 )
 from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.dbl_sign_downloader import (
     DBLSignDownloader,
@@ -300,6 +301,10 @@ def parse_metadata_to_bible_ref(xml_path: Path, filename):
                     file_to_passage[xml_filename] = passage
 
         passage_found = file_to_passage.get(filename, "")
+        repaired = repair_backwards_verse_range(passage_found)
+        if repaired != passage_found:
+            logger.warning(f"{filename}: read DBL reference {passage_found!r} as {repaired!r}")
+            passage_found = repaired
         logger.debug(f"Found Passage {passage_found} for filename {filename}")
         return passage_found
 
