@@ -25,11 +25,13 @@ Rules for the hard cases:
   them may be read to find out which occasion each is about.
 * **Direction.** A longer candidate that contains the query's content is 3; a shorter one that contains
   only part of it is 2 at most.
-* **Another occasion.** Wording that matches a different event (two exorcisms, two "the LORD said to
-  Moses") is 2 at most, because the candidate does not tell the query's event.
+* **Another occasion.** Only when the query verse itself identifies its occasion (by people, places or
+  actions, such as "You deaf and mute spirit" or "all the living creatures that are with you"), a
+  candidate about a different occasion is 2 at most, because it does not tell the query's event.
 * **Low-information queries.** A query that is only a speech formula ("Then the LORD said to Moses,")
-  names no occasion, so every verse with the formula matches it. Mark it `low_information` and judge it
-  like the others; analyses can leave these queries out.
+  names no occasion, so the occasion rule does not apply: every verse that says the same is 3, and one
+  that leaves part out ("and Aaron", "in the land of Egypt") is 2. Mark the query `low_information`;
+  analyses can leave these queries out.
 
 Two annotators who label the same pairs independently can report agreement (Cohen's kappa). Individual
 judgements vary widely, but system rankings stay highly correlated across assessors (Voorhees,
