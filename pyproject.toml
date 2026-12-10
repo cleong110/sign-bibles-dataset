@@ -80,6 +80,7 @@ tasks = [
 # False-negative measurement for the retrieval tasks (tasks/text2video/retrieval/false_negatives).
 false-negatives = [
     "fastembed>=0.6",
+    "matplotlib",  # plots.py
 ]
 # Dataset statistics for the paper (data_analysis).
 analysis = [

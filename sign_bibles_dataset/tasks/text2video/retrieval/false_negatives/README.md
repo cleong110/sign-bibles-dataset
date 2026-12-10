@@ -7,7 +7,7 @@ are in [REPORT.md](REPORT.md).
 ## Rerun
 
 Install the package with the `false-negatives` extra (it adds `fastembed`, which runs the embedding
-models with ONNX, on CPU):
+models with ONNX, on CPU, and `matplotlib` for the figures):
 
 ```
 pip install -e ".[false-negatives]"
@@ -29,6 +29,7 @@ python -m $M.false_negatives.grade --tasks-dir tasks --negatives fn_out/negative
     --output-dir tasks_graded                         # adds the relevance column for NDCG@10
 python -m $M.false_negatives.compare_models BAAI/bge-base-en-v1.5 \
     sentence-transformers/all-MiniLM-L6-v2 Qwen/Qwen3-Embedding-0.6B-Q --data-dir fn_data --out fn_out
+python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # REPORT.md's figures
 ```
 
 | Module | Does | Writes to `--out` |
@@ -38,6 +39,7 @@ python -m $M.false_negatives.compare_models BAAI/bge-base-en-v1.5 \
 | `mined.py` | the 9 most similar videos per query as mined negatives; parallels across splits | `mined_video_<model>.parquet`, `cross_split_<model>.parquet` |
 | `grade.py` | adds graded `relevance` (2 / 1 / 0) to the candidate files | (its own `--output-dir`) |
 | `compare_models.py` | how well each model separates known parallels from random pairs; agreement | |
+| `plots.py` | REPORT.md's figures | (`figures/` next to it, or `--figures-dir`) |
 | `parallels.py` | loads the relation lists as `vref.txt` lines | |
 
 `hand_labels.csv` holds 48 hand-labelled (query, closest negative verse) pairs, 12 from each bge

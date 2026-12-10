@@ -1,7 +1,8 @@
 # False negatives and hard negatives in OSB retrieval
 
 December 2026. Numbers are from the code in this folder (see [README.md](README.md)), run on the
-default candidate sets of `build_tasks.py` built from the full Hub metadata.
+default candidate sets of `build_tasks.py` built from the full Hub metadata. The figures are drawn by
+`plots.py`.
 
 ## Summary
 
@@ -61,6 +62,8 @@ and Qwen3-Embedding-0.6B, a larger and more recent model:
 AUC is the chance that a pair from the named group scores above a random pair (0.5 = no separation).
 Random pairs are 50,000 pairs of verses that occur in the tasks.
 
+![Similarity of Aland parallels and 20+ vote cross-references against random verse pairs, for each model](figures/similarity_by_model.png)
+
 * The headline holds for every model: at most 0.3% of queries have a negative at 0.85 or more.
 * Qwen3 separates best on every check, and would be the choice for any mining.
 * The scales differ: random pairs sit at a median of 0.24 to 0.46 depending on the model, so a fixed
@@ -85,6 +88,8 @@ a person.
 | 0.75 to 0.80 | 0 | 3 | 3 | 6 |
 | 0.70 to 0.75 | 0 | 0 | 4 | 8 |
 
+![Hand labels per bge similarity band](figures/hand_labels.png)
+
 At 0.85 and up, half are real false negatives: quotations (GEN 2:24 quoted in EPH 5:31 and MAT 19:5),
 restated events (GEN 37:36 and GEN 39:1, Joseph sold to Potiphar) and identical formulas ("And the
 LORD said to Moses,"). The other half share a formula about a different event, such as MRK 9:25 and
@@ -105,6 +110,8 @@ video.
 | Cross-reference, 20+ votes | 3.9% | 1.3% | 1.4% |
 | Cross-reference, 5+ votes | 12.7% | 12.8% | 14.4% |
 | Cross-reference, any vote | 24.7% | 27.5% | 37.0% |
+
+![Share of video queries with a flagged negative, per signal and split](figures/flag_rates.png)
 
 Per negative, the rates are about a fifth of these: about 2% of negatives have a 5+ vote cross-reference.
 
@@ -148,6 +155,8 @@ Corinthians. Taking each query's 9 most similar pool videos by text embedding as
 queries). In train, mined negatives have about four times as many near-duplicates (0.85 or more on
 1.2% of queries, against 0.3% for random ones): harder negatives bring more
 false negatives.
+
+![Closest-verse similarity of random and mined negatives, per split](figures/mined_vs_random.png)
 
 ## Techniques from retrieval datasets
 

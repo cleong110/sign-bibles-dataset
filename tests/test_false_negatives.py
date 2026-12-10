@@ -164,3 +164,24 @@ def test_a_verse_english_splits_differently_links_each_of_its_lines(tmp_path):
 def test_empty_relevance_grades_are_an_error():
     with pytest.raises(ValueError, match="empty rows"):
         evaluate_rankings(_candidates([2, None, 0]), _ranking("pos", "parallel", "other"))
+
+
+def test_plots_draw_from_the_summary_and_hand_labels(tmp_path):
+    pytest.importorskip("matplotlib")
+    from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives import plots
+
+    negatives = pd.DataFrame(
+        {
+            "task": ["video"] * 3,
+            "split": ["test", "test_unseen_language", "train"],
+            "query_id": ["q1", "q2", "q3"],
+            "aland_vref": [None, "MRK 1:1", None],
+            "max_sim": [0.9, 0.1, 0.82],
+            "xref_votes": [None, 3, 30],
+        }
+    )
+    summary_csv = tmp_path / "summary.csv"
+    summarise(negatives).reset_index().to_csv(summary_csv, index=False)  # the file measure.py writes
+    for fig in (plots.flag_rates(pd.read_csv(summary_csv)), plots.hand_label_bands(pd.read_csv(HAND_LABELS))):
+        fig.savefig(tmp_path / "figure.png")
+        assert (tmp_path / "figure.png").stat().st_size > 0
