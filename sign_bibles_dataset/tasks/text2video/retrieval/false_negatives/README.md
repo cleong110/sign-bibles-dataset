@@ -44,7 +44,9 @@ python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # REPORT.md
 
 `hand_labels.csv` holds 48 hand-labelled (query, closest negative verse) pairs, 12 from each bge
 similarity band, used by `compare_models.py`. Labels: A same content or wording that can't be told
-apart, B shared formula about a different event, C related theme, D unrelated.
+apart, B shared formula about a different event, C related theme, D unrelated. `label` is the
+reviewed label, `claude_label` the first-pass label by Claude, and `reviewed` whether a person has
+checked the pair (45 of 48).
 
 OpenBible and N1904 number verses in English versification; they are mapped onto `vref.txt`'s Original
 versification with `load_vref_map(versification="English")`.

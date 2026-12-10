@@ -55,9 +55,9 @@ and Qwen3-Embedding-0.6B, a larger and more recent model:
 
 | Model | Size | Random pairs, median / 99.9th pct | AUC, Aland parallels vs random | AUC, 20+ vote cross-refs vs random | AUC, hand-labelled same content vs rest | Video queries with a negative at 0.85+ |
 |---|---|---|---|---|---|---|
-| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | 22M | 0.24 / 0.64 | 0.76 | 0.88 | 0.88 | 0.11% |
-| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.91 | 0.20% |
-| [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) (int8 ONNX) | 600M | 0.34 / 0.66 | 0.78 | 0.92 | 0.95 | 0.12% |
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | 22M | 0.24 / 0.64 | 0.76 | 0.88 | 0.82 | 0.11% |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.84 | 0.20% |
+| [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) (int8 ONNX) | 600M | 0.34 / 0.66 | 0.78 | 0.92 | 0.91 | 0.12% |
 
 AUC is the chance that a pair from the named group scores above a random pair (0.5 = no separation).
 Random pairs are 50,000 pairs of verses that occur in the tasks.
@@ -78,23 +78,28 @@ high fixed cutoff, backed by cross-references, Aland and a hand check.
 ### Hand check of the cutoff
 
 48 (query, closest negative verse) pairs, 12 from each bge similarity band, were labelled by hand
-(`hand_labels.csv`). The labels were made by Claude, an AI assistant, and have not yet been checked by
-a person.
+(`hand_labels.csv`). Claude, an AI assistant, labelled them first (`claude_label`); a person then
+reviewed 45 of the 48 and changed 8 (`label` holds the reviewed label; `reviewed` says which). The three
+not yet reviewed keep Claude's label: EXO 12:1 against NUM 14:26 and LEV 1:1 (B), and GEN 13:15 against
+GEN 17:8 (A), whose reverse pair was reviewed as B.
 
 | bge similarity | Same content, or wording that can't be told apart | Shared formula, different event | Related theme | Unrelated |
 |---|---|---|---|---|
-| 0.85 and up | 6 | 6 | 0 | 0 |
-| 0.80 to 0.85 | 3 | 4 | 5 | 0 |
-| 0.75 to 0.80 | 0 | 3 | 3 | 6 |
+| 0.85 and up | 5 | 7 | 0 | 0 |
+| 0.80 to 0.85 | 2 | 4 | 4 | 2 |
+| 0.75 to 0.80 | 1 | 2 | 2 | 7 |
 | 0.70 to 0.75 | 0 | 0 | 4 | 8 |
 
 ![Hand labels per bge similarity band](figures/hand_labels.png)
 
-At 0.85 and up, half are real false negatives: quotations (GEN 2:24 quoted in EPH 5:31 and MAT 19:5),
-restated events (GEN 37:36 and GEN 39:1, Joseph sold to Potiphar) and identical formulas ("And the
-LORD said to Moses,"). The other half share a formula about a different event, such as MRK 9:25 and
-MRK 1:25 (two exorcisms). Below 0.80 there were none. The sample was drawn by bge score, which favours
-bge in the hand-label AUC.
+At 0.85 and up, 5 of 12 are real false negatives: quotations (GEN 2:24 quoted in EPH 5:31 and MAT
+19:5), restated events (GEN 37:36 and GEN 39:1, Joseph sold to Potiphar) and identical formulas ("And
+the LORD said to Moses,"). The other 7 share wording about a different event or context, such as MRK
+9:25 and MRK 1:25 (two exorcisms), REV 3:22 and REV 13:9 (the same refrain in two places), or GEN 10:1
+and GEN 6:10 (Noah's three sons, named at two points in the story). Same content gets rarer lower down,
+but does not stop at 0.80: GEN 8:17 and GEN 1:24 (the same list of animals) scores 0.77. So a 0.85
+cutoff, as used for grade 1 in `grade.py`, is right less than half the time and misses some pairs. The sample was
+drawn by bge score, which favours bge in the hand-label AUC.
 
 ## Results
 
@@ -120,8 +125,9 @@ Per negative, the rates are about a fifth of these: about 2% of negatives have a
 * **Same event, a real false negative.** In Indian (Delhi) Sign Language, the query MAT 3:16 ("Jesus
   was baptized... He saw the Spirit") has the JHN 1:29-34 video as a negative, which contains JHN 1:32
   ("I saw the Spirit descending from heaven like a dove").
-* **Near-identical wording, also a real false negative.** REV 3:22 against REV 13:9 ("He who has an ear,
-  let him hear"), at 0.86.
+* **Near-identical wording, sometimes a real false negative.** NUM 13:1 against EXO 16:11 ("And the
+  LORD said to Moses,") is the same sentence. REV 3:22 against REV 13:9 ("He who has an ear, let him
+  hear"), at 0.86, is the same refrain in a different context, which the hand check counts as different.
 * **Similar but not the same.** At 0.80 to 0.85 most hits are formulas about different events: "Then
   the LORD said to Moses" against "Now the LORD said to Moses and Aaron", or MRK 8:22 (a blind man
   brought to Jesus) against MRK 7:32 (a deaf man brought to Jesus).

@@ -198,8 +198,8 @@ def hand_label_bands(labels: pd.DataFrame) -> Figure:
     ax.legend(loc="upper left", bbox_to_anchor=(-0.02, 1.16), ncol=4, fontsize=7.5, handlelength=1.2,
               columnspacing=1.0)  # fmt: skip
     _title(fig, "Hand labels of a query verse against its closest negative verse",
-           "48 pairs, 12 per band, labelled by Claude (an AI assistant) and not yet checked by a person. "
-           "Sampled by bge score.")  # fmt: skip
+           f"48 pairs, 12 per band, sampled by bge score. First labelled by Claude (an AI assistant); "
+           f"{(labels['reviewed'] == 'yes').sum()} reviewed by a person, and the rest keep Claude's label.")  # fmt: skip
     fig.subplots_adjust(top=0.8, bottom=0.27)
     return fig
 

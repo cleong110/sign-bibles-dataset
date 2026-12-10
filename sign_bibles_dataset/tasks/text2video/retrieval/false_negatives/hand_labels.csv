@@ -1,49 +1,49 @@
-bge_band,query,negative_verse,label,label_meaning
-0.85,MRK 9:25,MRK 1:25,B,"shared formula, different event"
-0.85,GEN 10:1,GEN 6:10,A,same content or indistinguishable wording
-0.85,REV 3:22,REV 13:9,B,"shared formula, different event"
-0.85,EXO 12:1,NUM 14:26,B,"shared formula, different event"
-0.85,GEN 2:24,EPH 5:31,A,same content or indistinguishable wording
-0.85,EPH 5:31,MAT 19:5,A,same content or indistinguishable wording
-0.85,GEN 37:36,GEN 39:1,A,same content or indistinguishable wording
-0.85,NUM 13:1,EXO 16:11,A,same content or indistinguishable wording
-0.85,EXO 16:11,NUM 13:1,A,same content or indistinguishable wording
-0.85,NUM 14:26,EXO 14:1,B,"shared formula, different event"
-0.85,EXO 16:11,LEV 1:1,B,"shared formula, different event"
-0.85,NUM 13:1,EXO 12:1,B,"shared formula, different event"
-0.8,ACT 11:21,ACT 5:14,C,related theme
-0.8,GEN 17:8,GEN 13:15,A,same content or indistinguishable wording
-0.8,GEN 2:4,GEN 1:1,A,same content or indistinguishable wording
-0.8,ACT 19:20,ACT 6:7,B,"shared formula, different event"
-0.8,ACT 5:14,ACT 11:21,C,related theme
-0.8,ACT 5:12,ACT 2:43,B,"shared formula, different event"
-0.8,GEN 21:4,GEN 17:26,C,related theme
-0.8,GEN 17:22,GEN 18:33,B,"shared formula, different event"
-0.8,EXO 19:25,EXO 14:1,C,related theme
-0.8,EXO 19:25,NUM 13:1,C,related theme
-0.8,NUM 13:1,LEV 1:1,B,"shared formula, different event"
-0.8,GEN 13:15,GEN 17:8,A,same content or indistinguishable wording
-0.75,EXO 20:20,EXO 4:21,D,unrelated
-0.75,GEN 18:30,LUK 16:31,D,unrelated
-0.75,EXO 14:13,NUM 14:13,C,related theme
-0.75,GEN 8:17,GEN 1:24,C,related theme
-0.75,GEN 7:5,EXO 12:50,B,"shared formula, different event"
-0.75,NUM 14:13,EXO 14:1,D,unrelated
-0.75,EXO 4:21,EXO 20:20,D,unrelated
-0.75,1SA 16:2,1SA 17:37,D,unrelated
-0.75,LUK 16:31,EXO 4:1,C,related theme
-0.75,EXO 12:1,LEV 1:1,B,"shared formula, different event"
-0.75,EXO 19:10,EXO 14:1,B,"shared formula, different event"
-0.75,NUM 14:26,EXO 19:25,D,unrelated
-0.7,MRK 1:25,MRK 10:49,D,unrelated
-0.7,MRK 16:14,MRK 8:1,D,unrelated
-0.7,LUK 5:13,MAT 8:7,C,related theme
-0.7,GEN 18:19,GEN 21:1,C,related theme
-0.7,GEN 17:19,GEN 18:13,C,related theme
-0.7,EXO 20:20,EXO 15:26,D,unrelated
-0.7,MRK 5:19,LUK 10:37,D,unrelated
-0.7,EXO 16:4,EXO 32:30,D,unrelated
-0.7,2KI 6:16,NUM 14:9,C,related theme
-0.7,JOS 8:7,EPH 6:13,D,unrelated
-0.7,GEN 15:4,LUK 1:35,D,unrelated
-0.7,MAT 15:1,MRK 5:17,D,unrelated
+bge_band,query,negative_verse,label,label_meaning,claude_label,reviewed
+0.85,MRK 9:25,MRK 1:25,B,"shared formula, different event",B,yes
+0.85,GEN 10:1,GEN 6:10,B,"shared formula, different event",A,yes
+0.85,REV 3:22,REV 13:9,B,"shared formula, different event",B,yes
+0.85,EXO 12:1,NUM 14:26,B,"shared formula, different event",B,no
+0.85,GEN 2:24,EPH 5:31,A,same content or indistinguishable wording,A,yes
+0.85,EPH 5:31,MAT 19:5,A,same content or indistinguishable wording,A,yes
+0.85,GEN 37:36,GEN 39:1,A,same content or indistinguishable wording,A,yes
+0.85,NUM 13:1,EXO 16:11,A,same content or indistinguishable wording,A,yes
+0.85,EXO 16:11,NUM 13:1,A,same content or indistinguishable wording,A,yes
+0.85,NUM 14:26,EXO 14:1,B,"shared formula, different event",B,yes
+0.85,EXO 16:11,LEV 1:1,B,"shared formula, different event",B,yes
+0.85,NUM 13:1,EXO 12:1,B,"shared formula, different event",B,yes
+0.8,ACT 11:21,ACT 5:14,C,related theme,C,yes
+0.8,GEN 17:8,GEN 13:15,B,"shared formula, different event",A,yes
+0.8,GEN 2:4,GEN 1:1,A,same content or indistinguishable wording,A,yes
+0.8,ACT 19:20,ACT 6:7,B,"shared formula, different event",B,yes
+0.8,ACT 5:14,ACT 11:21,C,related theme,C,yes
+0.8,ACT 5:12,ACT 2:43,C,related theme,B,yes
+0.8,GEN 21:4,GEN 17:26,C,related theme,C,yes
+0.8,GEN 17:22,GEN 18:33,B,"shared formula, different event",B,yes
+0.8,EXO 19:25,EXO 14:1,D,unrelated,C,yes
+0.8,EXO 19:25,NUM 13:1,D,unrelated,C,yes
+0.8,NUM 13:1,LEV 1:1,B,"shared formula, different event",B,yes
+0.8,GEN 13:15,GEN 17:8,A,same content or indistinguishable wording,A,no
+0.75,EXO 20:20,EXO 4:21,D,unrelated,D,yes
+0.75,GEN 18:30,LUK 16:31,D,unrelated,D,yes
+0.75,EXO 14:13,NUM 14:13,D,unrelated,C,yes
+0.75,GEN 8:17,GEN 1:24,A,same content or indistinguishable wording,C,yes
+0.75,GEN 7:5,EXO 12:50,C,related theme,B,yes
+0.75,NUM 14:13,EXO 14:1,D,unrelated,D,yes
+0.75,EXO 4:21,EXO 20:20,D,unrelated,D,yes
+0.75,1SA 16:2,1SA 17:37,D,unrelated,D,yes
+0.75,LUK 16:31,EXO 4:1,C,related theme,C,yes
+0.75,EXO 12:1,LEV 1:1,B,"shared formula, different event",B,no
+0.75,EXO 19:10,EXO 14:1,B,"shared formula, different event",B,yes
+0.75,NUM 14:26,EXO 19:25,D,unrelated,D,yes
+0.7,MRK 1:25,MRK 10:49,D,unrelated,D,yes
+0.7,MRK 16:14,MRK 8:1,D,unrelated,D,yes
+0.7,LUK 5:13,MAT 8:7,C,related theme,C,yes
+0.7,GEN 18:19,GEN 21:1,C,related theme,C,yes
+0.7,GEN 17:19,GEN 18:13,C,related theme,C,yes
+0.7,EXO 20:20,EXO 15:26,D,unrelated,D,yes
+0.7,MRK 5:19,LUK 10:37,D,unrelated,D,yes
+0.7,EXO 16:4,EXO 32:30,D,unrelated,D,yes
+0.7,2KI 6:16,NUM 14:9,C,related theme,C,yes
+0.7,JOS 8:7,EPH 6:13,D,unrelated,D,yes
+0.7,GEN 15:4,LUK 1:35,D,unrelated,D,yes
+0.7,MAT 15:1,MRK 5:17,D,unrelated,D,yes
