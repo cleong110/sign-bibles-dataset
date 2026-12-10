@@ -79,9 +79,7 @@ high fixed cutoff, backed by cross-references, Aland and a hand check.
 
 48 (query, closest negative verse) pairs, 12 from each bge similarity band, were labelled by hand
 (`hand_labels.csv`). Claude, an AI assistant, labelled them first (`claude_label`); a person then
-reviewed 45 of the 48 and changed 8 (`label` holds the reviewed label; `reviewed` says which). The three
-not yet reviewed keep Claude's label: EXO 12:1 against NUM 14:26 and LEV 1:1 (B), and GEN 13:15 against
-GEN 17:8 (A), whose reverse pair was reviewed as B.
+reviewed all 48 and changed 8 (`label` is the reviewed label, `reviewer_note` the reviewer's comments).
 
 | bge similarity | Same content, or wording that can't be told apart | Shared formula, different event | Related theme | Unrelated |
 |---|---|---|---|---|
@@ -100,6 +98,14 @@ and GEN 6:10 (Noah's three sons, named at two points in the story). Same content
 but does not stop at 0.80: GEN 8:17 and GEN 1:24 (the same list of animals) scores 0.77. So a 0.85
 cutoff, as used for grade 1 in `grade.py`, is right less than half the time and misses some pairs. The sample was
 drawn by bge score, which favours bge in the hand-label AUC.
+
+The labels are a judgement call, and the reviewer's notes say where. Most changes were one step (B to
+C, C to D), and several notes say the neighbouring label would also do. Direction matters: GEN 13:15
+against GEN 17:8 is A, because the negative contains all of the query's content, while the reverse is
+B, because the query adds the land of Canaan. By the same reading, GEN 10:1 against GEN 6:10 and REV
+3:22 against REV 13:9, where the negative holds only part of the query, are B, though both would be
+fair search results. The many "the LORD said to Moses (and Aaron)" pairs may not be labelled
+consistently, which a second annotator or written rules for each label would settle.
 
 ## Results
 
