@@ -46,7 +46,8 @@ python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # REPORT.md
 similarity band, used by `compare_models.py`. Labels: A same content or wording that can't be told
 apart, B shared formula about a different event, C related theme, D unrelated. `label` is the
 reviewed label, `claude_label` the first-pass label by Claude, `reviewed` whether a person has checked
-the pair (all 48 have), and `reviewer_note` the reviewer's comments.
+the pair (all 48 have), and `reviewer_note` the reviewer's comments. [LABELLING.md](LABELLING.md) is the guideline for
+the 0 to 3 relevance levels that replace A to D.
 
 OpenBible and N1904 number verses in English versification; they are mapped onto `vref.txt`'s Original
 versification with `load_vref_map(versification="English")`.
