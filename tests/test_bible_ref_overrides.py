@@ -110,3 +110,11 @@ def test_bundled_kgh_copies_of_story_7():
         story = {video: ref for video, ref in refs.items() if video.startswith(prefix)}
         assert len(story) == 5, slug
         assert set(story.values()) == {CBS_CORRECTIONS["cbs-007-"]}, slug
+
+
+def test_bundled_kenyan_kgh_005_is_noah():
+    """Kenyan kgh-005 copies cbs-005 (Noah) but DBL gives it the Babel reference."""
+    refs = read_overrides(OVERRIDES_DIR / "chronological_bible_translation_in_kenyan_sign_language.csv")
+    story = {video: ref for video, ref in refs.items() if video.startswith("kgh-005-")}
+    assert len(story) == 5
+    assert set(story.values()) == {CBS_CORRECTIONS["cbs-005-"]}
