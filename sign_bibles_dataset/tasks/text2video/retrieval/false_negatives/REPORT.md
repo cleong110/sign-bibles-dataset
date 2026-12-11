@@ -23,6 +23,15 @@ Pool size matters more. A test pool holds only about 13 passage videos per langu
 set already takes 9 of the 12 available negatives, and hard-negative mining can barely change it. Mining
 matters for training, where pools hold 67 to 180 videos.
 
+So random negatives make a sound test benchmark, and mined hard negatives are not needed for it. One
+caveat: random negatives leave a length shortcut open. Ranking the longest candidate first, without
+looking at the query, gives a test MRR of 0.45 to 0.53, against 0.29 for random ranking. Negatives
+matched for duration or verse count would close it (option C below); otherwise, report that baseline
+next to the random one. For training, mining has room to help, but mined negatives carry about four
+times as many near-duplicates, so they need a false-negative filter. Text similarity can propose
+candidates for that filter but cannot decide relevance on its own: known parallels overlap heavily with
+random verse pairs in every model tested.
+
 This concerns semantic retrieval only. A search for a particular sign would not have the problem, but
 OSB has no sign-level labels.
 
