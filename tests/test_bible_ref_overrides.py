@@ -77,14 +77,24 @@ def test_resolve_bible_ref_prefers_override_and_keeps_dbl(tmp_path):
     assert resolve_bible_ref("GEN 2:1", SSSL, Path("/v/none.mp4"), root=tmp_path) == ("GEN 2:1", "")
 
 
-CBS_NOAH = "GEN 6:1-22,7:1-24,8:1-22,9:1-17"
+CBS_CORRECTIONS = {"cbs-005-": "GEN 6:1-22,7:1-24,8:1-22,9:1-17", "cbs-007-": "GEN 12:1-20,13:1-18"}
 
 
-def test_bundled_cbs_noah_corrections():
+def test_bundled_cbs_story_corrections():
+    """Stories 5 (Noah) and 7 (Abram): five parts each, in all 11 CBS projects."""
     files = [p for p in OVERRIDES_DIR.glob("*.csv") if "south_sudanese" not in p.name]
     assert len(files) == 11
     for path in files:
         refs = read_overrides(path)
-        assert len(refs) == 5, path.name
-        assert all(video.startswith("cbs-005-") for video in refs), path.name
-        assert set(refs.values()) == {CBS_NOAH}, path.name
+        assert len(refs) == 5 * len(CBS_CORRECTIONS), path.name
+        for prefix, ref in CBS_CORRECTIONS.items():
+            story = {video: r for video, r in refs.items() if video.startswith(prefix)}
+            assert len(story) == 5, (path.name, prefix)
+            assert set(story.values()) == {ref}, (path.name, prefix)
+
+
+def test_bundled_south_sudanese_story_7_follows_card():
+    refs = read_overrides(OVERRIDES_DIR / f"{project_slug(SSSL)}.csv")
+    story = {video: ref for video, ref in refs.items() if video.startswith("fgh-07-")}
+    assert len(story) == 4
+    assert set(story.values()) == {CBS_CORRECTIONS["cbs-007-"]}

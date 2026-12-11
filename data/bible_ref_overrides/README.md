@@ -29,4 +29,10 @@ Every story's on-screen title card was read by OCR (usually from the topic part)
 
 DBL gives every CBS language *GEN 7:1-24, 8:1-22, 9:1-16* for story 5. The passage videos in Kenyan, Ghanaian, Nigerian and Tanzanian Sign Language were checked (one frame every 8 s over the first 7 min), and all four sign Genesis 6 first: the LORD's grief over the earth, the 120 years, Noah and his three sons, the instructions for the ark, the animals and the food. That takes about 22-29% of each video. The Nigerian passage opens on a card reading *Genesis 6:1-22, 7:1-24, 8:1-22, 9:1-17 (Selected Verses)*, as the South Sudanese card does. So the five parts of `cbs-005` in all 11 CBS projects (55 videos) use *GEN 6:1-22, 7:1-24, 8:1-22, 9:1-17*, and DBL's reference is kept in `dbl-bible-ref`.
 
-Other CBS stories may have similar errors at the edges. Checking every story's card and passage against DBL is still to do.
+## CBS story 7 (The Lord calls Abram), all CBS languages
+
+DBL gives every CBS language *GEN 12:1-12, 13:1-18* for story 7. Every legible title card (bqn, eth, gse, ker, lsb, nsi, rsl, tza, ugn, and South Sudanese `fgh-07`) reads *Genesis 12:1-20, 13:1-18*. The Ghanaian and Kenyan passage videos were checked (one frame every 10 s): CBS passages share one set of labelled background illustrations, and both show Egypt and Sarai (12:10-13), Pharaoh's palace (12:14-16), the LORD striking Pharaoh's house (12:17), Pharaoh confronting Abram (12:18-19) and Abram sent away (12:20) before chapter 13 (Bethel, Lot, the Jordan valley, Hebron). So 12:1-12 is a typo for 12:1-20: the five parts of `cbs-007` in all 11 CBS projects (55 videos) and South Sudanese `fgh-07` use *GEN 12:1-20, 13:1-18*, with DBL's reference kept in `dbl-bible-ref`.
+
+## Other CBS stories
+
+A card-vs-DBL comparison of all 110 stories in all 11 languages found most other differences to be one verse at an edge. Video checks of story 30 (1 Samuel 1-3) and story 20 (Exodus 12) fit DBL, so those keep it.
