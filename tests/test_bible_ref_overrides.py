@@ -65,8 +65,8 @@ def test_bundled_overrides_resolve():
 
 def test_bundled_south_sudanese_overrides():
     refs = read_overrides(OVERRIDES_DIR / f"{project_slug(SSSL)}.csv")
-    assert len(refs) == 481
-    assert all(video.split("-", 1)[0] in {"fgh", "sgh"} for video in refs)
+    assert len(refs) == 486
+    assert all(video.split("-", 1)[0] in {"fgh", "sgh", "kgh"} for video in refs)
 
 
 def test_resolve_bible_ref_prefers_override_and_keeps_dbl(tmp_path):
@@ -85,7 +85,7 @@ def test_bundled_cbs_story_corrections():
     files = [p for p in OVERRIDES_DIR.glob("*.csv") if "south_sudanese" not in p.name]
     assert len(files) == 11
     for path in files:
-        refs = read_overrides(path)
+        refs = {video: r for video, r in read_overrides(path).items() if video.startswith("cbs-")}
         assert len(refs) == 5 * len(CBS_CORRECTIONS), path.name
         for prefix, ref in CBS_CORRECTIONS.items():
             story = {video: r for video, r in refs.items() if video.startswith(prefix)}
@@ -98,3 +98,15 @@ def test_bundled_south_sudanese_story_7_follows_card():
     story = {video: ref for video, ref in refs.items() if video.startswith("fgh-07-")}
     assert len(story) == 4
     assert set(story.values()) == {CBS_CORRECTIONS["cbs-007-"]}
+
+
+def test_bundled_kgh_copies_of_story_7():
+    """The kgh series repeats CBS story 7 (Kenyan kgh-006, South Sudanese kgh-06): five parts each."""
+    for slug, prefix in [
+        ("chronological_bible_translation_in_kenyan_sign_language", "kgh-006-"),
+        (project_slug(SSSL), "kgh-06-"),
+    ]:
+        refs = read_overrides(OVERRIDES_DIR / f"{slug}.csv")
+        story = {video: ref for video, ref in refs.items() if video.startswith(prefix)}
+        assert len(story) == 5, slug
+        assert set(story.values()) == {CBS_CORRECTIONS["cbs-007-"]}, slug
