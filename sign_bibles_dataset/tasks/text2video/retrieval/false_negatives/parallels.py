@@ -10,6 +10,11 @@ from pathlib import Path
 from sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.vref_lookup import load_vref_map
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.data import CROSS_REFERENCES, N1904_DIR
 
+# OSIS book abbreviations (as in OpenBible's cross_references.txt) to USFM book identifiers (as in
+# vref.txt), for the 66 books of the Protestant canon, in canonical order. Sources: CrossWire's list of
+# OSIS book abbreviations, https://wiki.crosswire.org/OSIS_Book_Abbreviations, and the USFM book
+# identifiers, https://ubsicap.github.io/usfm/identification/books.html. The cross-reference file uses
+# exactly these 66 OSIS codes.
 OSIS_TO_USFM = {
     "Gen": "GEN", "Exod": "EXO", "Lev": "LEV", "Num": "NUM", "Deut": "DEU", "Josh": "JOS", "Judg": "JDG",
     "Ruth": "RUT", "1Sam": "1SA", "2Sam": "2SA", "1Kgs": "1KI", "2Kgs": "2KI", "1Chr": "1CH", "2Chr": "2CH",
