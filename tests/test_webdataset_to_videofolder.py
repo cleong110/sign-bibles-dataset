@@ -135,7 +135,7 @@ def test_layout_follows_subset_project_split(tmp_path: Path) -> None:
     assert len(rows) == 4
     assert {(r["subset"], r["split"]) for r in rows.values()} == {("ase", "train"), ("ase", "test"), ("eth", "train")}
     for row in rows.values():
-        expected_dir = output_dir / row["subset"] / row["project"] / row["split"]
+        expected_dir = output_dir / row["subset"] / row["project"] / row["split"] / row["shard"]
         assert row["_metadata_dir"] == expected_dir
         assert row["biblenlp_vrefs"] == [0, 1, 2]  # vref 0 (GEN 1:1) kept
         assert " " not in row["file_name"]
@@ -181,7 +181,7 @@ def test_readme_configs_list_only_existing_splits(tmp_path: Path) -> None:
     assert text.startswith("configs:\n  - config_name: all\n    default: true")
     assert "  - config_name: ase\n" in text and "  - config_name: eth\n" in text
     assert f"  - config_name: {PROJECT}\n" in text
-    assert "'*/*/test/metadata.parquet'" in text
+    assert "'*/*/test/*/metadata.parquet'" in text
     assert "'eth/*/test/" not in text  # eth has no test shard
     assert "  - config_name: default\n" not in text
 
@@ -217,11 +217,12 @@ def test_load_dataset_reads_configs_and_splits(tmp_path: Path) -> None:
     )
     output_dir = _convert([_make_repo(tmp_path, video.read_bytes())], tmp_path / "out")
 
-    everything = datasets.load_dataset(str(output_dir))
+    cache = str(tmp_path / "hf_cache")  # the shared cache can hold a stale build of an earlier tmp dir
+    everything = datasets.load_dataset(str(output_dir), cache_dir=cache)
     assert {name: len(split) for name, split in everything.items()} == {"train": 3, "test": 1}
-    ase = datasets.load_dataset(str(output_dir), "ase")
+    ase = datasets.load_dataset(str(output_dir), "ase", cache_dir=cache)
     assert {name: len(split) for name, split in ase.items()} == {"train": 2, "test": 1}
-    eth = datasets.load_dataset(str(output_dir), "eth", split="train")
+    eth = datasets.load_dataset(str(output_dir), "eth", split="train", cache_dir=cache)
     assert eth[0]["key"] == KEY_ENDING_IN_DOT
 
     ds = everything["train"]

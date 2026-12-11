@@ -12,10 +12,15 @@ Output layout, mirroring the WebDataset repo's ``<subset>/<project>/shard_NNNNN-
     <output_dir>/
         README.md                     # YAML configs: all, one per subset, one per project
         duplicates.csv                # only if a key was found in more than one shard
-        <subset>/<project>/<split>/
+        <subset>/<project>/<split>/shard_NNNNN/
             metadata.parquet          # one row per sample; `file_name` -> the `video` column
             videos/<key>.mp4
             sidecars/<key>.<suffix>   # poses, autosegmentation, ELAN; `*_path` columns
+
+One folder per source shard keeps each folder small, and lets the repo be built and uploaded a
+few shards at a time (``videofolder_incremental.py``). Every ``metadata.parquet`` has the same
+schema (``metadata_schema``), so configs that combine folders load, whichever shards were
+converted together.
 
 Sidecar columns are named ``*_path`` on purpose: the folder builder turns every
 ``*_file_name`` column into a Video feature. They hold paths relative to the repository root, so
@@ -76,7 +81,7 @@ KNOWN_SUFFIXES = sorted(
     [VIDEO_SUFFIX, METADATA_SUFFIX, TRANSCRIPTS_SUFFIX, *KNOWN_SIDECAR_COLUMNS], key=len, reverse=True
 )
 SEGMENTATION_SUFFIX = re.compile(r"\.(model_[A-Za-z0-9_-]+\.(?:eaf|autosegmented_segments\.json))$")
-SHARD_NAME = re.compile(r"^shard_\d+-(?P<split>[A-Za-z]+)$")
+SHARD_NAME = re.compile(r"^(?P<name>shard_\d+)-(?P<split>[A-Za-z]+)$")
 DEFAULT_SPLIT = "train"
 PARTIAL_SUFFIX = ".part"  # a download in progress (fetch_large_samples)
 DEFAULT_PROJECT = "default"
@@ -92,9 +97,9 @@ license: cc-by-sa-4.0
 Open Sign Bibles in a VideoFolder layout, so videos larger than 2 GB load
 (see [BibleNLP/sign-bibles-dataset#22](https://github.com/BibleNLP/sign-bibles-dataset/issues/22)).
 
-- `<subset>/<project>/<split>/metadata.parquet`: one row per sample; `file_name` becomes the `video` column.
-- `<subset>/<project>/<split>/videos/`: original mp4 files.
-- `<subset>/<project>/<split>/sidecars/`: pose files, automatic segmentation and ELAN files, referenced by
+- `<subset>/<project>/<split>/<shard>/metadata.parquet`: one row per sample; `file_name` becomes the `video` column.
+- `<subset>/<project>/<split>/<shard>/videos/`: original mp4 files.
+- `<subset>/<project>/<split>/<shard>/sidecars/`: pose files, automatic segmentation and ELAN files, referenced by
   the `*_path` columns (paths from the repository root).
 
 ```python
@@ -124,6 +129,7 @@ class ShardInfo:
     subset: str | None
     project: str
     split: str
+    name: str = "shard_00000"  # output folder of the shard's samples, inside its split folder
 
 
 @dataclass
@@ -142,7 +148,7 @@ class SampleFiles:
     @property
     def directory(self) -> str:
         """Output folder of this sample, relative to the output root."""
-        return f"{self.subset}/{self.shard.project}/{self.shard.split}"
+        return f"{self.subset}/{self.shard.project}/{self.shard.split}/{self.shard.name}"
 
 
 @dataclass(frozen=True)
@@ -198,12 +204,15 @@ def shard_info(path: Path) -> ShardInfo:
     match = SHARD_NAME.match(stem)
     if match is None:
         logger.warning("Shard name %r is not shard_NNNNN-<split>; using split %r", path.name, DEFAULT_SPLIT)
-        return ShardInfo(path=path, subset=None, project=DEFAULT_PROJECT, split=DEFAULT_SPLIT)
+        name = safe_name(stem) or "shard"
+        return ShardInfo(path=path, subset=None, project=DEFAULT_PROJECT, split=DEFAULT_SPLIT, name=name)
     parents = path.resolve().parents
     if len(parents) >= 2:
         project, subset = parents[0].name, parents[1].name
-        return ShardInfo(path=path, subset=safe_name(subset), project=safe_name(project), split=match["split"])
-    return ShardInfo(path=path, subset=None, project=DEFAULT_PROJECT, split=match["split"])
+        return ShardInfo(
+            path=path, subset=safe_name(subset), project=safe_name(project), split=match["split"], name=match["name"]
+        )
+    return ShardInfo(path=path, subset=None, project=DEFAULT_PROJECT, split=match["split"], name=match["name"])
 
 
 def expand_inputs(inputs: Iterable[Path]) -> list[tuple[ShardInfo, list[tuple[Path, str]] | None]]:
@@ -246,7 +255,7 @@ def collect_samples(inputs: list[Path], on_duplicate: str = "first") -> tuple[di
         parsed = [(split_key_and_suffix(name), source) for name, source in named_sources]
         if info.subset and not all(key.startswith(f"{info.subset}_") for (key, _), _ in parsed):
             # the folder above the project is not a subset folder (keys start with their subset)
-            info = ShardInfo(path=info.path, subset=None, project=DEFAULT_PROJECT, split=info.split)
+            info = ShardInfo(path=info.path, subset=None, project=DEFAULT_PROJECT, split=info.split, name=info.name)
         shard_samples: dict[str, SampleFiles] = {}
         for (key, suffix), source in parsed:
             shard_samples.setdefault(key, SampleFiles(key, info)).sources[suffix] = source
@@ -329,6 +338,7 @@ def convert_sample(sample: SampleFiles, output_dir: Path, link: bool) -> dict[st
         "subset": sample.subset,
         "project": sample.shard.project,
         "split": sample.shard.split,
+        "shard": sample.shard.name,
         "video_size_bytes": video_size,
         "metadata_json": metadata_json,
         "transcripts_json": transcripts_json,
@@ -355,18 +365,43 @@ def iter_rows(samples: dict[str, SampleFiles], output_dir: Path, link: bool) -> 
         yield convert_sample(sample, output_dir, link=link)
 
 
-def write_metadata(rows: list[dict[str, object]], output_dir: Path) -> list[Path]:
-    """
-    Write one metadata.parquet per ``<subset>/<project>/<split>`` folder.
+BASE_SCHEMA = pa.schema(
+    [
+        ("file_name", pa.string()),
+        ("key", pa.string()),
+        ("subset", pa.string()),
+        ("project", pa.string()),
+        ("split", pa.string()),
+        ("shard", pa.string()),
+        ("video_size_bytes", pa.int64()),
+        ("metadata_json", pa.string()),
+        ("transcripts_json", pa.string()),
+        ("biblenlp_vrefs", pa.list_(pa.int64())),
+    ]
+)
 
-    All files share one schema (every column, missing sidecars -> null), so configs that combine
-    folders load without schema conflicts.
+
+def metadata_schema(sidecar_columns: Iterable[str]) -> pa.Schema:
+    """The fixed columns plus one string column per sidecar, sorted, so every file matches."""
+    schema = BASE_SCHEMA
+    for column in sorted(set(sidecar_columns) - set(BASE_SCHEMA.names)):
+        schema = schema.append(pa.field(column, pa.string()))
+    return schema
+
+
+def write_metadata(rows: list[dict[str, object]], output_dir: Path, sidecar_columns: Iterable[str] = ()) -> list[Path]:
     """
-    columns = list(dict.fromkeys(column for row in rows for column in row))
-    table = pa.Table.from_pylist([{column: row.get(column) for column in columns} for row in rows])
+    Write one metadata.parquet per ``<subset>/<project>/<split>/<shard>`` folder.
+
+    All files share one schema: the sidecar columns of these rows plus ``sidecar_columns`` (pass
+    every column the whole repo has when converting a few shards at a time), null where a sample
+    has no such file. So configs that combine folders load without schema conflicts.
+    """
+    schema = metadata_schema({column for row in rows for column in row} | set(sidecar_columns))
+    table = pa.Table.from_pylist([{column: row.get(column) for column in schema.names} for row in rows], schema=schema)
     groups: dict[str, list[int]] = defaultdict(list)
     for index, row in enumerate(rows):
-        groups[f"{row['subset']}/{row['project']}/{row['split']}"].append(index)
+        groups[f"{row['subset']}/{row['project']}/{row['split']}/{row['shard']}"].append(index)
     paths = []
     for directory, indices in sorted(groups.items()):
         path = output_dir / directory / "metadata.parquet"
@@ -389,15 +424,17 @@ def _config_yaml(name: str, prefix: str, splits: Iterable[str], default: bool = 
         lines += [
             f"      - split: {split}",
             "        path:",
-            f"          - '{prefix}/{split}/metadata.parquet'",
-            f"          - '{prefix}/{split}/videos/*'",
+            f"          - '{prefix}/{split}/*/metadata.parquet'",
+            f"          - '{prefix}/{split}/*/videos/*'",
         ]
     return lines
 
 
-def readme_configs(rows: list[dict[str, object]]) -> list[str]:
+def readme_configs(rows: Iterable[dict[str, object]]) -> list[str]:
     """
     YAML ``configs``: ``all`` (default), one per subset and one per project, each with its splits.
+
+    ``rows`` need only ``subset``, ``project`` and ``split``.
 
     Names follow the WebDataset repo's card, so ``load_dataset(repo, "ase")`` keeps working.
     """

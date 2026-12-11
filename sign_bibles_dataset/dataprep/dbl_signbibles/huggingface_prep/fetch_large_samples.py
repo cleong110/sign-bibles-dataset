@@ -96,9 +96,17 @@ def parse_box_folder_page(html: str) -> dict:
 
 
 def box_shared_files(
-    shared_name: str, host: str = BOX_HOST, session: requests.Session | None = None
+    shared_name: str,
+    host: str = BOX_HOST,
+    session: requests.Session | None = None,
+    skip_folders: frozenset[str] = frozenset({".cache"}),
 ) -> list[tuple[str, int, int]]:
-    """``(path, file_id, size)`` of every file under a public Box shared folder, recursively."""
+    """
+    ``(path, file_id, size)`` of every file under a public Box shared folder, recursively.
+
+    Folders named in ``skip_folders`` are not entered (the Box copy's ``.cache`` holds ~3,300
+    upload lock files, which take minutes to list).
+    """
     session = session or requests.Session()
     base = f"https://{host}/s/{shared_name}"
     files: list[tuple[str, int, int]] = []
@@ -111,6 +119,8 @@ def box_shared_files(
             data = parse_box_folder_page(response.text)
             for item in data["items"]:
                 path = f"{prefix}{item['name']}"
+                if item["type"] == "folder" and item["name"] in skip_folders:
+                    continue
                 if item["type"] == "folder":
                     walk(f"{base}/folder/{item['id']}", f"{path}/")
                 else:
