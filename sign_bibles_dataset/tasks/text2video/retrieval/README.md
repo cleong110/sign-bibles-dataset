@@ -136,8 +136,8 @@ report are in [`false_negatives/`](false_negatives/REPORT.md).
 * **Near-duplicates are rare.** At most 0.3% of queries have a negative whose verse text is nearly the
   same as the query's (sentence-embedding cosine similarity of 0.85 or more). The share is the same with
   all-MiniLM-L6-v2, bge-base-en-v1.5 and Qwen3-Embedding-0.6B. A hand check of 48 flagged pairs found
-  that 7 of 12 at 0.85 or more are real false negatives (relevance level 3, proposed from reviewed
-  labels), and they get rarer below that.
+  that 7 of 12 at 0.85 or more are real false negatives (relevance level 3), and they get rarer
+  below that.
 * **Same-event parallels are rare.** Under 1% of queries have a negative from the same pericope in
   the Aland Gospel synopsis.
 * **Thematic cross-references are common.** About 13% of queries have a negative that OpenBible's

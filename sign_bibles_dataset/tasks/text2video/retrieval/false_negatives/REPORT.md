@@ -55,14 +55,13 @@ and Qwen3-Embedding-0.6B, a larger and more recent model:
 
 | Model | Size | Random pairs, median / 99.9th pct | AUC, Aland parallels vs random | AUC, 20+ vote cross-refs vs random | AUC, hand level 3 vs rest | Video queries with a negative at 0.85+ |
 |---|---|---|---|---|---|---|
-| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | 22M | 0.24 / 0.64 | 0.76 | 0.88 | 0.86 | 0.11% |
-| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.92 | 0.20% |
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | 22M | 0.24 / 0.64 | 0.76 | 0.88 | 0.87 | 0.11% |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (int8 ONNX) | 110M | 0.46 / 0.70 | 0.72 | 0.89 | 0.93 | 0.20% |
 | [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) (int8 ONNX) | 600M | 0.34 / 0.66 | 0.78 | 0.92 | 0.90 | 0.12% |
 
 AUC is the chance that a pair from the named group scores above a random pair (0.5 = no separation).
 Random pairs are 50,000 pairs of verses that occur in the tasks. The hand-label AUC compares the
-labelled pairs at relevance level 3 with the other labelled pairs (see the hand check below; the
-levels are proposals until reviewed).
+labelled pairs at relevance level 3 with the other labelled pairs (see the hand check below).
 
 ![Similarity of Aland parallels and 20+ vote cross-references against random verse pairs, for each model](figures/similarity_by_model.png)
 
@@ -85,32 +84,34 @@ high fixed cutoff, backed by cross-references, Aland and a hand check.
 event, related theme, unrelated): Claude, an AI assistant, labelled them (`claude_label`), and a person
 reviewed all 48 and changed 8 (`label`, with `reviewer_note`). The labels were then moved to the 0 to 3
 relevance scale of [LABELLING.md](LABELLING.md), which follows the TREC Deep Learning passage scale:
-`relevance` is proposed from the reviewed A-D label and the guideline's rules, and `relevance_status`
-says whether a person has confirmed it (`import_review.py` merges the review sheet). Eight queries
+Claude proposed a level for each pair from the reviewed A-D label and the guideline's rules, and the
+person reviewed all 48 levels and changed 3 (`relevance`, `relevance_note`; `import_review.py` merges
+the review sheet). Eight queries
 that are only a speech formula ("Then the LORD said to Moses,") are marked `low_information`.
 
 | bge similarity | 3: says all the query says | 2: most of it, or another occasion | 1: related, doesn't say it | 0: unrelated |
 |---|---|---|---|---|
-| 0.85 and up | 7 | 5 | 0 | 0 |
-| 0.80 to 0.85 | 3 | 6 | 1 | 2 |
-| 0.75 to 0.80 | 0 | 2 | 3 | 7 |
+| 0.85 and up | 7 | 4 | 1 | 0 |
+| 0.80 to 0.85 | 2 | 7 | 1 | 2 |
+| 0.75 to 0.80 | 0 | 1 | 4 | 7 |
 | 0.70 to 0.75 | 0 | 0 | 4 | 8 |
 
 ![Relevance levels per bge similarity band](figures/hand_labels.png)
 
 At 0.85 and up, 7 of 12 are level 3, real false negatives: quotations (GEN 2:24 quoted in EPH 5:31
 and MAT 19:5), restated events (GEN 37:36 and GEN 39:1, Joseph sold to Potiphar) and identical
-formulas ("And the LORD said to Moses,"). The other 5 are level 2: wording about a different occasion,
-such as MRK 9:25 and MRK 1:25 (two exorcisms), or a negative that holds only part of the query, such as
-REV 3:22 and REV 13:9 (the refrain without "what the Spirit says to the churches") or GEN 10:1 and GEN
-6:10 (Noah's sons without "after the flood"). Level 3 gets rarer lower down and stops above 0.80 in this
-sample, but level 2 does not: GEN 8:17 and GEN 1:24 (the same list of animals, at the ark and at
+formulas ("And the LORD said to Moses,"). Four are level 2, a negative that holds only part of the
+query, such as REV 3:22 and REV 13:9 (the refrain without "what the Spirit says to the churches") or
+GEN 10:1 and GEN 6:10 (Noah's sons without "after the flood"). MRK 9:25 against MRK 1:25 (two
+exorcisms with the same command) is level 1: the negative holds less than half of the query. Level 3
+gets rarer lower down and stops above 0.80 in this sample, but level 2 does not: GEN 8:17 and GEN 1:24 (the same list of animals, at the ark and at
 creation) scores 0.77. So a 0.85 cutoff, as used for grade 1 in `grade.py`, finds mostly level 3 and
 misses some level 2 pairs. The sample was drawn by bge score, which favours bge in the hand-label AUC.
 
 The levels are a judgement call, and the reviewer's notes say where. Direction matters: GEN 13:15
 against GEN 17:8 is 3, because the negative contains all of the query's content, while the reverse is
-2, because the query adds the land of Canaan. Formula-only queries follow the guideline's rule for
+2, because the query adds the land of Canaan. The reviewer marked two pairs as close to the
+boundary: GEN 2:4 against GEN 1:1 (2, not 3) and MRK 9:25 against MRK 1:25 (1, not 2). Formula-only queries follow the guideline's rule for
 low-information queries: a candidate that says the same is 3, one that leaves part out ("and Aaron")
 is 2. Analyses can leave the `low_information` queries out.
 
@@ -231,5 +232,5 @@ first need the eBible versification fix (BibleNLP/sign-bibles-dataset#46).
 * OpenBible cross-references are crowd-voted topic links, not relevance judgments.
 * Aland covers only the Gospels. Old Testament parallels (Samuel-Kings and Chronicles) are caught only
   by cross-references and similarity.
-* The estimate of real false negatives rests on 48 pairs labelled by one person (A to D, with the 0 to 3
-  levels proposed from them); there is no second annotator.
+* The estimate of real false negatives rests on 48 pairs labelled by one person (A to D, then 0 to 3);
+  there is no second annotator.
