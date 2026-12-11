@@ -78,6 +78,7 @@ KNOWN_SUFFIXES = sorted(
 SEGMENTATION_SUFFIX = re.compile(r"\.(model_[A-Za-z0-9_-]+\.(?:eaf|autosegmented_segments\.json))$")
 SHARD_NAME = re.compile(r"^shard_\d+-(?P<split>[A-Za-z]+)$")
 DEFAULT_SPLIT = "train"
+PARTIAL_SUFFIX = ".part"  # a download in progress (fetch_large_samples)
 DEFAULT_PROJECT = "default"
 SPLIT_ORDER = ("train", "val", "validation", "test")
 
@@ -217,7 +218,7 @@ def expand_inputs(inputs: Iterable[Path]) -> list[tuple[ShardInfo, list[tuple[Pa
         if input_path.is_dir():
             loose: dict[Path, list[tuple[Path, str]]] = defaultdict(list)
             for path in sorted(input_path.rglob("*")):
-                if not path.is_file():
+                if not path.is_file() or path.suffix == PARTIAL_SUFFIX:
                     continue
                 if path.suffix == ".tar" and tarfile.is_tarfile(path):
                     shards[path] = None
