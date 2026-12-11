@@ -40,14 +40,24 @@ python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # REPORT.md
 | `grade.py` | adds graded `relevance` (2 / 1 / 0) to the candidate files | (its own `--output-dir`) |
 | `compare_models.py` | how well each model separates known parallels from random pairs; agreement | |
 | `plots.py` | REPORT.md's figures | (`figures/` next to it, or `--figures-dir`) |
+| `import_review.py` | merges the hand-label review sheet's CSV into `hand_labels.csv` | |
 | `parallels.py` | loads the relation lists as `vref.txt` lines | |
 
 `hand_labels.csv` holds 48 hand-labelled (query, closest negative verse) pairs, 12 from each bge
-similarity band, used by `compare_models.py`. Labels: A same content or wording that can't be told
-apart, B shared formula about a different event, C related theme, D unrelated. `label` is the
-reviewed label, `claude_label` the first-pass label by Claude, `reviewed` whether a person has checked
-the pair (all 48 have), and `reviewer_note` the reviewer's comments. [LABELLING.md](LABELLING.md) is the guideline for
-the 0 to 3 relevance levels that replace A to D.
+similarity band, used by `compare_models.py` and `plots.py`. `relevance` is the 0 to 3 level of
+[LABELLING.md](LABELLING.md), `relevance_status` says whether a person confirmed it (`reviewed`) or it
+is still Claude's proposal (`proposed`), `relevance_note` holds the reviewer's comment, and
+`low_information` marks formula-only queries. The earlier A to D labels stay for the record: `label`
+(reviewed by a person), `claude_label` (Claude's first pass), `reviewed` and `reviewer_note`.
+
+To take in a review: copy the CSV from the review sheet, then
+
+```
+python -m $M.false_negatives.import_review review.csv   # updates hand_labels.csv in place
+python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # redraws figures/hand_labels.png
+```
+
+and update the hand-check table and the hand-label AUC column in REPORT.md (`compare_models.py`).
 
 OpenBible and N1904 number verses in English versification; they are mapped onto `vref.txt`'s Original
 versification with `load_vref_map(versification="English")`.

@@ -3,7 +3,7 @@ Compare embedding models: how well verse similarity separates known parallels fr
 
 For each model (``measure.py`` run first with it, into the same ``--out``), reports the similarity of
 random verse pairs, AUC of Aland parallels, of cross-references and of hand-labelled same-content
-pairs (``hand_labels.csv``) against random pairs or the other labelled pairs, the share of queries
+pairs (``hand_labels.csv``: level 3 against the other labelled pairs), the share of queries
 with a negative at 0.85 or more, and how much the models agree on which queries they flag.
 """
 
@@ -23,7 +23,8 @@ from sign_bibles_dataset.tasks.text2video.retrieval.splits import VREF_PATH, loa
 
 RANDOM_PAIRS = 50_000
 HAND_LABELS = files(__package__) / "hand_labels.csv"
-SAME_CONTENT = "A"
+# hand_labels.csv `relevance` (LABELLING.md): 3 = the negative says everything the query says.
+SAME_CONTENT_LEVEL = 3
 
 
 def auc(positive: np.ndarray, negative: np.ndarray) -> float:
@@ -62,7 +63,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         # Only the labelled pairs this model has both verses of, so that scores and labels stay aligned.
         usable = labels[[a in embeddings and b in embeddings for a, b in labels["pair"]]]
         hand = similarities(usable["pair"])
-        same_content = (usable["label"] == SAME_CONTENT).to_numpy()
+        same_content = (usable["relevance"].astype(int) >= SAME_CONTENT_LEVEL).to_numpy()
         negatives = pd.read_parquet(args.out / f"negatives_{tag}.parquet", columns=["task", "query_id", "max_sim"])
         per_query = negatives[negatives["task"] == "video"].groupby("query_id")["max_sim"].max()
         flagged[tag] = set(per_query[per_query >= cutoff].index)
@@ -73,7 +74,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                  similarities([p for p, v in relations.cross_references.items() if v >= 20]), random_pairs),
              "AUC xref5 vs random": auc(
                  similarities([p for p, v in relations.cross_references.items() if v >= 5]), random_pairs),
-             "AUC hand same-content vs rest": auc(hand[same_content], hand[~same_content]),
+             "AUC hand level 3 vs rest": auc(hand[same_content], hand[~same_content]),
              "% video queries with a negative >= 0.85": 100 * (per_query >= 0.85).mean()}
         )  # fmt: skip
     print(pd.DataFrame(rows).round(3).to_string(index=False))

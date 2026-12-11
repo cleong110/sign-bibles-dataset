@@ -1,6 +1,6 @@
 # Labelling guideline: is a negative relevant to the query?
 
-Used for `hand_labels.csv` (column `relevance`). A pair is a query verse and one verse of a candidate
+Used for `hand_labels.csv` (columns `relevance`, `relevance_status`, `low_information`). A pair is a query verse and one verse of a candidate
 (in the hand check, the candidate's verse closest to the query). The question is the retrieval one: would
 this candidate satisfy someone searching with the query verse? It is directional: judge whether the
 candidate says what the query says, not the other way round.

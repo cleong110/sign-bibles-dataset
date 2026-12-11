@@ -38,7 +38,7 @@ NEAR_DUPLICATE = 0.85
 # Categorical hues in fixed order, then text and axis inks (light mode).
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK_SECONDARY, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-# Hand-label classes are ordered (same content -> unrelated): one hue, dark to light.
+# Hand-label relevance levels are ordered (3 -> 0): one hue, dark to light.
 LABEL_RAMP = ("#0e3d7e", "#1b64be", "#338ced", "#84b9f3")
 
 GROUPS = ("test", "test_unseen_language", "train+validation")
@@ -53,11 +53,12 @@ THEMATIC_SIGNALS = {
     "xref>=5": "Cross-reference, 5+ votes",
     "xref>=1": "Cross-reference, any vote",
 }
-LABELS = {
-    "A": "Same content",
-    "B": "Shared formula, different event",
-    "C": "Related theme",
-    "D": "Unrelated",
+# hand_labels.csv `relevance`, worded as in LABELLING.md.
+LEVELS = {
+    3: "Says all the query says",
+    2: "Most of it, or another occasion",
+    1: "Related, but doesn't say it",
+    0: "Unrelated",
 }
 
 
@@ -177,18 +178,19 @@ def similarity_distributions(out: Path, data_dir: Path, models: Sequence[str]) -
 
 def hand_label_bands(labels: pd.DataFrame) -> Figure:
     """Hand labels of (query, closest negative verse) pairs, per bge similarity band (``hand_labels.csv``)."""
-    counts = pd.crosstab(labels["bge_band"], labels["label"]).reindex(columns=list(LABELS), fill_value=0)
+    levels = labels["relevance"].astype(int)
+    counts = pd.crosstab(labels["bge_band"], levels).reindex(columns=list(LEVELS), fill_value=0)
     counts = counts.sort_index(ascending=False)
     names = [f"{band:.2f} and up" if band == counts.index.max() else f"{band:.2f} to {band + 0.05:.2f}"
              for band in counts.index]  # fmt: skip
     fig, ax = plt.subplots(figsize=(7.2, 2.9))
     left = np.zeros(len(counts))
-    for (code, name), color in zip(LABELS.items(), LABEL_RAMP, strict=True):
-        values = counts[code].to_numpy()
-        bars = ax.barh(names, values, left=left, height=0.6, color=color, label=f"{code}: {name}",
+    for (level, name), color in zip(LEVELS.items(), LABEL_RAMP, strict=True):
+        values = counts[level].to_numpy()
+        bars = ax.barh(names, values, left=left, height=0.6, color=color, label=f"{level}: {name}",
                        edgecolor="white", linewidth=1.5)  # fmt: skip
         ax.bar_label(bars, labels=[str(v) if v else "" for v in values], label_type="center", fontsize=8,
-                     color="white" if code in "AB" else INK)  # fmt: skip
+                     color="white" if level >= 2 else INK)  # fmt: skip
         left += values
     ax.invert_yaxis()
     ax.set_xlim(0, counts.sum(axis=1).max())
@@ -197,11 +199,15 @@ def hand_label_bands(labels: pd.DataFrame) -> Figure:
     ax.grid(axis="y", visible=False)
     ax.legend(loc="upper left", bbox_to_anchor=(-0.02, 1.16), ncol=4, fontsize=7.5, handlelength=1.2,
               columnspacing=1.0)  # fmt: skip
-    reviewed = int((labels["reviewed"] == "yes").sum())
-    review = ("all reviewed by a person" if reviewed == len(labels)
-              else f"{reviewed} reviewed by a person, the rest keep Claude's label")  # fmt: skip
-    _title(fig, "Hand labels of a query verse against its closest negative verse",
-           f"{len(labels)} pairs, 12 per band, sampled by bge score. First labelled by Claude (an AI assistant), "
+    reviewed = int((labels["relevance_status"] == "reviewed").sum())
+    if reviewed == len(labels):
+        review = "all levels reviewed by a person"
+    elif reviewed == 0:
+        review = "levels proposed by Claude from a person's A-D labels, not yet reviewed"
+    else:
+        review = f"{reviewed} levels reviewed by a person, the rest proposed by Claude from a person's A-D labels"
+    _title(fig, "Relevance of a query verse's closest negative verse (0-3, LABELLING.md)",
+           f"{len(labels)} pairs, 12 per band, sampled by bge score. First labelled by Claude (an AI assistant); "
            f"{review}.")  # fmt: skip
     fig.subplots_adjust(top=0.8, bottom=0.27)
     return fig

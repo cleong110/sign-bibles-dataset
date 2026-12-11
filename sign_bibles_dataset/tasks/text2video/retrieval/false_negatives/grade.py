@@ -26,8 +26,9 @@ from sign_bibles_dataset.tasks.text2video.retrieval.evaluate import RELEVANCE
 
 logger = logging.getLogger(__name__)
 CONTAINS_VERSE, PARALLEL, OTHER = 2, 1, 0
-# With bge-base-en-v1.5, about half of the pairs at 0.85 or more were real false negatives in a hand
-# check, and none below 0.80 (REPORT.md). Other models put random pairs elsewhere on their scale.
+# With bge-base-en-v1.5, 7 of 12 hand-checked pairs at 0.85 or more were level 3 (real false negatives)
+# and the rest level 2; none below 0.80 was level 3 (REPORT.md). Other models put random pairs elsewhere
+# on their scale.
 DEFAULT_MIN_SIMILARITY = 0.85
 
 

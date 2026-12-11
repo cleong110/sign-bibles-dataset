@@ -5,6 +5,7 @@ import pytest
 from sign_bibles_dataset.tasks.text2video.retrieval.evaluate import evaluate_rankings, graded_ndcg
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.compare_models import HAND_LABELS, auc
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.grade import grade
+from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.import_review import merge_review
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.measure import summarise
 from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.parallels import (
     aland_parallel_pairs,
@@ -93,9 +94,55 @@ def test_auc():
 
 
 def test_hand_labels_ship_with_the_package():
-    labels = pd.read_csv(HAND_LABELS)
+    labels = pd.read_csv(HAND_LABELS, dtype=str, keep_default_na=False)
     assert len(labels) == 48
-    assert set(labels["label"]) == {"A", "B", "C", "D"}
+    assert set(labels["label"]) == {"A", "B", "C", "D"}  # the earlier scale, kept for the record
+    assert set(labels["relevance"]) <= {"0", "1", "2", "3"}
+    assert set(labels["low_information"]) <= {"yes", "no"}
+    assert set(labels["relevance_status"]) <= {"proposed", "reviewed"}
+
+
+def _review(labels, **changes):
+    """A review-page CSV for ``labels``: proposals kept, except ``changes`` (row index -> level)."""
+    review = pd.DataFrame(
+        {
+            "query": labels["query"],
+            "negative_verse": labels["negative_verse"],
+            "proposed_relevance": labels["relevance"],
+            "relevance": "",
+            "low_information": labels["low_information"],
+            "note": "",
+        }
+    )
+    for index, level in changes.items():
+        review.loc[int(index.removeprefix("row")), ["relevance", "note"]] = [level, "changed"]
+    return review.iloc[::-1]  # order must not matter
+
+
+def test_import_review_takes_reviewer_levels_and_keeps_proposals():
+    labels = pd.read_csv(HAND_LABELS, dtype=str, keep_default_na=False)
+    merged = merge_review(labels, _review(labels, row0="0", row1=labels.loc[1, "relevance"]))
+    assert merged.loc[0, "relevance"] == "0"
+    assert merged.loc[0, "relevance_note"] == "changed"
+    assert list(merged.loc[:1, "relevance_status"]) == ["reviewed", "reviewed"]  # confirming counts as reviewed
+    assert (merged.loc[2:, "relevance_status"] == "proposed").all()
+    assert (merged.loc[2:, "relevance"] == labels.loc[2:, "relevance"]).all()
+    assert list(merged.columns[: len(labels.columns)]) == list(labels.columns)
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda r: r.iloc[1:],  # a pair missing
+        lambda r: pd.concat([r, r.iloc[:1]]),  # a pair twice
+        lambda r: r.assign(relevance=["4"] + [""] * (len(r) - 1)),  # not a level
+        lambda r: r.drop(columns="note"),
+    ],
+)
+def test_import_review_rejects_bad_sheets(spoil):
+    labels = pd.read_csv(HAND_LABELS, dtype=str, keep_default_na=False)
+    with pytest.raises(ValueError):
+        merge_review(labels, spoil(_review(labels)))
 
 
 def _candidates(relevance=None):
