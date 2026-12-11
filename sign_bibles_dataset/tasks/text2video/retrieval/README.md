@@ -82,11 +82,13 @@ Results are reported per task, subset and split. With 10 candidates and one rele
 gives MRR of about 0.29 and recall@5 of 0.5.
 
 MRR, MAP, precision and recall count only the candidate that contains the verse. `NDCG@10` also takes
-graded relevance from a `relevance` column, if the candidates file has one: 2 = contains the verse,
-1 = tells the same event or has nearly the same wording, 0 = other. `false_negatives/grade.py` adds that
-column (see [`false_negatives/`](false_negatives/README.md)). Without it, NDCG@10 uses only the relevant
-candidate. Report NDCG@10 next to MRR. (The `NDCG` column, without a cutoff, is binary like the other
-metrics.)
+graded relevance from a `relevance` column, if the candidates file has one, on the 0 to 3 scale of
+[`false_negatives/LABELLING.md`](false_negatives/LABELLING.md): 3 = contains the verse, 2 = tells the same
+event or has nearly the same wording (automatic flags), and a hand-judged level where the hand check
+covers the pair. `false_negatives/grade.py` adds that column (see
+[`false_negatives/`](false_negatives/README.md)). Without it, NDCG@10 gives 3 to the relevant candidate
+and 0 to the rest. The gain is linear (trec_eval's default: a candidate's gain is its grade). Report
+NDCG@10 next to MRR. (The `NDCG` column, without a cutoff, is binary like the other metrics.)
 
 ## On the published data (December 2026)
 
@@ -150,7 +152,8 @@ report are in [`false_negatives/`](false_negatives/REPORT.md).
   candidates for a check, not set relevance labels.
 
 Graded relevance is implemented (see "Evaluating"). On the default candidate sets it grades a negative 1
-for 67 of 24,609 video queries (0.3%), so random NDCG@10 is the same graded or not (0.456). It matters for
+or more for 95 of 24,609 video queries (0.4%; 67 from the automatic flags, the rest from hand labels), so
+random NDCG@10 is the same graded or not (0.456). It matters for
 systems that rank parallels highly, not for random ones. Mined, filtered hard negatives for training
 only are not implemented. This concerns semantic
 retrieval; searching for a particular sign would not have the problem, but OSB has no sign-level labels.

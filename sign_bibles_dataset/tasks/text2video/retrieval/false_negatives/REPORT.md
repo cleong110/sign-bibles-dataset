@@ -105,7 +105,7 @@ query, such as REV 3:22 and REV 13:9 (the refrain without "what the Spirit says 
 GEN 10:1 and GEN 6:10 (Noah's sons without "after the flood"). MRK 9:25 against MRK 1:25 (two
 exorcisms with the same command) is level 1: the negative holds less than half of the query. Level 3
 gets rarer lower down and stops above 0.80 in this sample, but level 2 does not: GEN 8:17 and GEN 1:24 (the same list of animals, at the ark and at
-creation) scores 0.77. So a 0.85 cutoff, as used for grade 1 in `grade.py`, finds mostly level 3 and
+creation) scores 0.77. So a 0.85 cutoff, as used for the automatic grade 2 in `grade.py`, finds mostly level 3 and
 misses some level 2 pairs. The sample was drawn by bge score, which favours bge in the hand-label AUC.
 
 The levels are a judgement call, and the reviewer's notes say where. Direction matters: GEN 13:15
@@ -201,15 +201,17 @@ that a system ranking a parallel passage second is not scored as wrong.
 ## Options
 
 A and B are adopted: the retrieval README states the relevance definition and these rates, and
-`grade.py` adds graded relevance, which `evaluate.py` uses for NDCG@10. On the default candidate sets
-67 of 24,609 video queries (0.3%) get a negative graded 1, so random NDCG@10 is the same with or
-without grades (0.456). C and D are not implemented.
+`grade.py` adds graded relevance on the scale of LABELLING.md, which `evaluate.py` uses for NDCG@10:
+3 for the video that contains the verse, 2 for an automatic flag (Aland parallel, or a verse at bge 0.85
+or more), and the hand-judged level where the hand check covers the pair. On the default candidate sets
+95 of 24,609 video queries (0.4%) get a negative graded 1 or more (67 from the automatic flags), so
+random NDCG@10 is the same with or without grades (0.456). C and D are not implemented.
 
 | Option | Change | What it buys |
 |---|---|---|
 | A. State the definition | relevant means the video signs the query verse; report the rates measured here | answers "what about parallels?" with numbers |
-| B. Graded relevance | a `relevance` column: 2 = contains the verse, 1 = Aland parallel or near-identical wording, 0 = other; nDCG@10 next to MRR (pytrec_eval takes graded qrels) | a parallel ranked highly is no longer punished; the candidates stay the same |
-| C. Filter, then match duration | never sample grade-1 items as negatives; draw negatives matched for duration or verse count | removes both the false negatives and the longest-first shortcut |
+| B. Graded relevance | a `relevance` column on the 0 to 3 scale of LABELLING.md: 3 = contains the verse, 2 = Aland parallel or near-identical wording, hand levels where judged; nDCG@10 next to MRR (pytrec_eval takes graded qrels) | a parallel ranked highly is no longer punished; the candidates stay the same |
+| C. Filter, then match duration | never sample items graded 2 or more as negatives; draw negatives matched for duration or verse count | removes both the false negatives and the longest-first shortcut |
 | D. Mined negatives for training | a training file with negatives mined by text similarity, filtered NV-Retriever style plus Aland and near-duplicate matches; test stays random or duration-matched | a harder training signal |
 
 A and B suit the v1 benchmark; C and D are follow-up work. They can be combined. Two smaller points: a

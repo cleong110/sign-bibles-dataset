@@ -63,18 +63,23 @@ def flag_negatives(
     for task, df in candidates.items():
         for row in df[~df["relevant"]].itertuples(index=False):
             query = int(row.vref_index)
-            verses = [v for v in units[task][row.candidate_id] if v in embeddings]
+            verses = sorted(units[task][row.candidate_id])
             if not verses or query not in embeddings:
                 continue
-            similarity = np.stack([embeddings[v] for v in verses]) @ embeddings[query]
-            closest = int(np.argmax(similarity))
+            # Similarity needs verse text; Aland and cross-references do not (MRK 9:44 has no BSB text).
+            with_text = [v for v in verses if v in embeddings]
+            closest = None
+            if with_text:
+                similarity = np.stack([embeddings[v] for v in with_text]) @ embeddings[query]
+                closest = int(np.argmax(similarity))
             votes = relations.cross_reference_votes.get(query, {})
             linked = max((v for v in verses if v in votes), key=votes.__getitem__, default=None)
             parallel = next((v for v in verses if v in relations.aland.get(query, ())), None)
             rows.append(
                 {"task": task, "query_id": row.query_id, "subset": row.subset, "split": row.split,
                  "vref_index": query, "vref": row.vref, "candidate_id": row.candidate_id, "n_verses": len(verses),
-                 "max_sim": float(similarity[closest]), "max_sim_vref": vref_names[verses[closest]],
+                 "max_sim": float(similarity[closest]) if closest is not None else np.nan,
+                 "max_sim_vref": vref_names[with_text[closest]] if closest is not None else None,
                  "xref_votes": votes[linked] if linked is not None else None,
                  "xref_vref": vref_names[linked] if linked is not None else None,
                  "aland_vref": vref_names[parallel] if parallel is not None else None,

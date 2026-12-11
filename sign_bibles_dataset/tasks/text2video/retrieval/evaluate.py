@@ -8,10 +8,10 @@ candidates file. Metrics are the same as for the within-video task; see
 that contains the query verse as relevant.
 
 ``NDCG@10`` also uses graded relevance when the candidates file has a ``relevance``
-column (2 = contains the verse, 1 = tells the same event or has near-identical
-wording, 0 = other; see ``false_negatives/grade.py``), so that ranking a parallel
-passage highly is not scored as a miss. Without that column it uses 2 for the
-relevant candidate and 0 for the rest.
+column, on the 0-3 scale of ``false_negatives/LABELLING.md`` (3 = contains the verse;
+see ``false_negatives/grade.py``), so that ranking a parallel passage highly is not
+scored as a miss. Without that column it uses 3 for the relevant candidate and 0 for
+the rest. trec_eval's gain is linear: a candidate's gain is its grade.
 
 Usage:
     python -m sign_bibles_dataset.tasks.text2video.retrieval.evaluate candidates.csv predictions.csv --split test
@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 PREDICTION_COLUMNS = ["query_id", "rank", "candidate_id"]
 RELEVANCE = "relevance"
 NDCG_CUTOFF = 10
+CONTAINS_VERSE = 3  # the top relevance level, given to the candidate that contains the query verse
 
 
 def graded_ndcg(
@@ -97,7 +98,7 @@ def evaluate_rankings(
         allowed = set(group["candidate_id"])
         relevant = set(group.loc[group["relevant"], "candidate_id"])
         ranked = [candidate for candidate in ranked_by_query.get(query_id, []) if candidate in allowed]
-        grades = group[RELEVANCE] if graded else group["relevant"].astype(int) * 2
+        grades = group[RELEVANCE] if graded else group["relevant"].astype(int) * CONTAINS_VERSE
         rankings.append(ranked)
         gains.append(dict(zip(group["candidate_id"], grades, strict=True)))
         first = group.iloc[0]

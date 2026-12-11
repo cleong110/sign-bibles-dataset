@@ -166,7 +166,7 @@ def _ranking(*candidate_ids):
 
 
 def test_graded_ndcg_rewards_a_parallel_ranked_above_an_unrelated_video():
-    graded = _candidates([2, 1, 0])
+    graded = _candidates([3, 2, 0])
     parallel_second = evaluate_rankings(graded, _ranking("pos", "parallel", "other"))["NDCG@10"].item()
     parallel_last = evaluate_rankings(graded, _ranking("pos", "other", "parallel"))["NDCG@10"].item()
     assert parallel_second == pytest.approx(1.0)
@@ -178,8 +178,8 @@ def test_graded_ndcg_rewards_a_parallel_ranked_above_an_unrelated_video():
 def test_ndcg_without_grades_counts_only_the_relevant_candidate():
     binary = evaluate_rankings(_candidates(), _ranking("pos", "other", "parallel"))["NDCG@10"].item()
     assert binary == pytest.approx(1.0)
-    assert graded_ndcg([["b", "a"]], [{"a": 2, "b": 0}])[0] == pytest.approx(1 / np.log2(3))
-    assert graded_ndcg([[]], [{"a": 2}]) == [0.0]
+    assert graded_ndcg([["b", "a"]], [{"a": 3, "b": 0}])[0] == pytest.approx(1 / np.log2(3))
+    assert graded_ndcg([[]], [{"a": 3}]) == [0.0]
 
 
 def test_grade_marks_aland_and_near_identical_negatives():
@@ -194,11 +194,24 @@ def test_grade_marks_aland_and_near_identical_negatives():
         {
             "query_id": ["q1", "q1", "q1"],
             "candidate_id": ["aland", "close", "far"],
+            "vref": ["MAT 1:1"] * 3,
             "aland_vref": ["MRK 1:1", None, None],
             "max_sim": [0.2, 0.9, 0.84],
+            "max_sim_vref": ["MRK 1:2", "GEN 1:1", "GEN 2:1"],
         }
     )
-    assert grade(candidates, negatives).tolist() == [2, 1, 1, 0, 2]
+    assert grade(candidates, negatives).tolist() == [3, 2, 2, 0, 3]
+    # A hand level for the pair (query verse, negative's closest verse) wins, up or down.
+    hand = {("MAT 1:1", "GEN 1:1"): 1, ("MAT 1:1", "GEN 2:1"): 3}
+    assert grade(candidates, negatives, hand_levels=hand).tolist() == [3, 2, 1, 3, 3]
+
+
+def test_shipped_hand_levels_are_on_the_0_to_3_scale():
+    from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.grade import load_hand_levels
+
+    levels = load_hand_levels()
+    assert len(levels) == 48
+    assert set(levels.values()) == {0, 1, 2, 3}
 
 
 def test_a_verse_english_splits_differently_links_each_of_its_lines(tmp_path):
@@ -210,7 +223,7 @@ def test_a_verse_english_splits_differently_links_each_of_its_lines(tmp_path):
 
 def test_empty_relevance_grades_are_an_error():
     with pytest.raises(ValueError, match="empty rows"):
-        evaluate_rankings(_candidates([2, None, 0]), _ranking("pos", "parallel", "other"))
+        evaluate_rankings(_candidates([3, None, 0]), _ranking("pos", "parallel", "other"))
 
 
 def test_plots_draw_from_the_summary_and_hand_labels(tmp_path):
@@ -232,3 +245,55 @@ def test_plots_draw_from_the_summary_and_hand_labels(tmp_path):
     for fig in (plots.flag_rates(pd.read_csv(summary_csv)), plots.hand_label_bands(pd.read_csv(HAND_LABELS))):
         fig.savefig(tmp_path / "figure.png")
         assert (tmp_path / "figure.png").stat().st_size > 0
+
+
+def test_parallels_without_verse_text_are_still_flagged():
+    from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.measure import flag_negatives
+    from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives.parallels import Relations
+
+    candidates = {
+        "video": pd.DataFrame(
+            {
+                "query_id": ["q"],
+                "subset": ["ase"],
+                "split": ["test"],
+                "vref_index": [0],
+                "vref": ["MAT 18:9"],
+                "candidate_id": ["v"],
+                "relevant": [False],
+            }
+        )
+    }
+    units = {"video": {"v": frozenset({1, 2})}}  # verse 1 has no text, so no embedding
+    embeddings = {0: np.array([1.0, 0.0]), 2: np.array([0.0, 1.0])}
+    relations = Relations(cross_references={}, cross_reference_votes={0: {1: 30}}, aland={0: {1}}, aland_pairs=set())
+    row = flag_negatives(candidates, units, embeddings, relations, ["MAT 18:9", "MRK 9:44", "MRK 9:45"], ["MAT"] * 3)
+    assert row["aland_vref"].item() == "MRK 9:44"
+    assert row["xref_vref"].item() == "MRK 9:44"
+    assert row["max_sim_vref"].item() == "MRK 9:45"
+    assert row["n_verses"].item() == 2
+
+
+def test_embedding_cache_grows_instead_of_being_replaced(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from sign_bibles_dataset.tasks.text2video.retrieval.false_negatives import embeddings
+
+    embedded = []
+
+    class FakeEncoder:
+        def __init__(self, model_name, threads=None):
+            pass
+
+        def embed(self, texts, batch_size):
+            embedded.extend(texts)
+            return [np.array([1.0, float(len(text))]) for text in texts]
+
+    monkeypatch.setitem(sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FakeEncoder))
+    first = embeddings.embed_verses([0, 1], "org/model", tmp_path)
+    second = embeddings.embed_verses([1, 2], "org/model", tmp_path)
+    assert len(embedded) == 3  # verse 1 came from the cache
+    assert set(second) == {0, 1, 2}
+    assert np.allclose(second[0], first[0])
+    assert set(embeddings.load_embeddings("org/model", tmp_path)) == {0, 1, 2}

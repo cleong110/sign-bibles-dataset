@@ -37,7 +37,7 @@ python -m $M.false_negatives.plots --data-dir fn_data --out fn_out   # REPORT.md
 | `data.py` | downloads the OpenBible cross-references and the N1904 Aland synopsis features | |
 | `measure.py` | flags every (query, negative) pair; prints the share of queries with a flagged negative | `negatives_<model>.parquet`, `summary_<model>.csv`, `calibration_<model>.json`, `emb_<model>.npz` |
 | `mined.py` | the 9 most similar videos per query as mined negatives; parallels across splits | `mined_video_<model>.parquet`, `cross_split_<model>.parquet` |
-| `grade.py` | adds graded `relevance` (2 / 1 / 0) to the candidate files | (its own `--output-dir`) |
+| `grade.py` | adds graded `relevance` (0 to 3, LABELLING.md; hand levels where judged) to the candidate files | (its own `--output-dir`) |
 | `compare_models.py` | how well each model separates known parallels from random pairs; agreement | |
 | `plots.py` | REPORT.md's figures | (`figures/` next to it, or `--figures-dir`) |
 | `import_review.py` | merges the hand-label review sheet's CSV into `hand_labels.csv` | |
