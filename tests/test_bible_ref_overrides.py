@@ -65,7 +65,7 @@ def test_bundled_overrides_resolve():
 
 def test_bundled_south_sudanese_overrides():
     refs = read_overrides(OVERRIDES_DIR / f"{project_slug(SSSL)}.csv")
-    assert len(refs) == 486
+    assert len(refs) == 491
     assert all(video.split("-", 1)[0] in {"fgh", "sgh", "kgh"} for video in refs)
 
 
@@ -118,3 +118,10 @@ def test_bundled_kenyan_kgh_005_is_noah():
     story = {video: ref for video, ref in refs.items() if video.startswith("kgh-005-")}
     assert len(story) == 5
     assert set(story.values()) == {CBS_CORRECTIONS["cbs-005-"]}
+
+
+def test_bundled_south_sudanese_crucifixion_adds_card_verses():
+    refs = read_overrides(OVERRIDES_DIR / f"{project_slug(SSSL)}.csv")
+    story = {video: ref for video, ref in refs.items() if video.startswith("kgh-28-")}
+    assert len(story) == 5
+    assert set(story.values()) == {"MAT 27:31-56,27:60-66;LUK 23:34,23:39-43;JHN 19:31-42"}
