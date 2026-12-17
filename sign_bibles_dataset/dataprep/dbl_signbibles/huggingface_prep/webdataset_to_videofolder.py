@@ -36,6 +36,12 @@ A key found in more than one shard (the published repo has 376, some across spli
 the first shard in sorted path order and listed in ``duplicates.csv``; ``--on-duplicate error``
 stops instead.
 
+Each sample's ``bible-ref``, transcripts and ``biblenlp_vrefs`` are recomputed with the current code
+(``rederive.Rederiver``) rather than copied from the shards, so fixes made since the shards were built
+(versification, backwards ranges, reference overrides in ``data/bible_ref_overrides``, ASL verse segments
+in ``data/ase_verse_segments``) reach the converted repo. ``rederived_changes.csv`` lists every sample
+that changed. ``--keep-hub-refs`` copies the shards' values unchanged.
+
 Example:
     python -m sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.webdataset_to_videofolder \
         webdataset/ videofolder_out
@@ -63,6 +69,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from huggingface_hub import HfApi
 from tqdm import tqdm
+
+from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.rederive import Rederiver, default_rederiver
 
 logger = logging.getLogger(__name__)
 
@@ -317,8 +325,15 @@ def vrefs_from_transcripts(transcripts_json: str | None) -> list[int]:
     return sorted({int(vref) for segment in transcripts for vref in segment.get(VREF_KEY, [])})
 
 
-def convert_sample(sample: SampleFiles, output_dir: Path, link: bool) -> dict[str, object]:
-    """Lay out one sample's files and return its metadata row."""
+def convert_sample(
+    sample: SampleFiles, output_dir: Path, link: bool, rederive: Rederiver | None = None
+) -> dict[str, object]:
+    """
+    Lay out one sample's files and return its metadata row.
+
+    With ``rederive``, the sample's reference and transcripts are recomputed with the current code
+    instead of copied from the shard (see ``rederive``).
+    """
     if VIDEO_SUFFIX not in sample.sources:
         raise ConversionError(f"Sample has no .{VIDEO_SUFFIX}: {sample.key}")
     stem = safe_name(sample.key)
@@ -331,6 +346,8 @@ def convert_sample(sample: SampleFiles, output_dir: Path, link: bool) -> dict[st
     transcripts_json = (
         read_text_source(sample.sources[TRANSCRIPTS_SUFFIX]) if TRANSCRIPTS_SUFFIX in sample.sources else None
     )
+    if rederive is not None:
+        metadata_json, transcripts_json = rederive(sample.key, sample.subset, metadata_json, transcripts_json)
 
     row: dict[str, object] = {
         "file_name": video_rel,
@@ -353,7 +370,9 @@ def convert_sample(sample: SampleFiles, output_dir: Path, link: bool) -> dict[st
     return row
 
 
-def iter_rows(samples: dict[str, SampleFiles], output_dir: Path, link: bool) -> Iterator[dict[str, object]]:
+def iter_rows(
+    samples: dict[str, SampleFiles], output_dir: Path, link: bool, rederive: Rederiver | None = None
+) -> Iterator[dict[str, object]]:
     """Convert samples in key order, with a progress bar."""
     stems: dict[tuple[str, str], str] = {}
     for key in tqdm(sorted(samples), desc="Converting samples"):
@@ -362,7 +381,7 @@ def iter_rows(samples: dict[str, SampleFiles], output_dir: Path, link: bool) -> 
         if slot in stems:
             raise ConversionError(f"Keys {stems[slot]!r} and {key!r} map to the same file name")
         stems[slot] = key
-        yield convert_sample(sample, output_dir, link=link)
+        yield convert_sample(sample, output_dir, link=link, rederive=rederive)
 
 
 BASE_SCHEMA = pa.schema(
@@ -490,6 +509,34 @@ def write_duplicates(duplicates: list[Duplicate], output_dir: Path) -> Path | No
     return path
 
 
+def add_rederive_arguments(parser: argparse.ArgumentParser) -> None:
+    """The command-line options that control ``rederive``."""
+    parser.add_argument(
+        "--keep-hub-refs",
+        action="store_true",
+        help="Copy bible-ref and transcripts from the shards instead of recomputing them",
+    )
+    parser.add_argument(
+        "--bible-ref-overrides",
+        type=Path,
+        default=None,
+        help="Folder of <project slug>.csv reference overrides (default: data/bible_ref_overrides, if present)",
+    )
+    parser.add_argument(
+        "--segment-annotations",
+        type=Path,
+        default=None,
+        help="Folder of <video>.ocr.manualedit.csv verse segments (default: data/ase_verse_segments, if present)",
+    )
+
+
+def rederiver_from_args(args: argparse.Namespace) -> Rederiver | None:
+    """The ``Rederiver`` the options ask for, or ``None`` for ``--keep-hub-refs``."""
+    if args.keep_hub_refs:
+        return None
+    return default_rederiver(args.bible_ref_overrides, args.segment_annotations)
+
+
 def main() -> None:
     """Convert inputs to a VideoFolder and optionally upload it."""
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
@@ -507,6 +554,7 @@ def main() -> None:
         default="first",
         help="A key in more than one shard: keep the first in sorted path order (listed in duplicates.csv), or stop",
     )
+    add_rederive_arguments(parser)
     parser.add_argument("--upload", action="store_true", help="Create the dataset repo if needed and upload")
     parser.add_argument("--public", action="store_true", help="Create the repo as public (default: private)")
     parser.add_argument("--token", default=None, help="HF token (default: cached login or HF_TOKEN)")
@@ -518,8 +566,17 @@ def main() -> None:
     logger.info("Found %d sample(s); %d duplicate key(s) skipped", len(samples), len(duplicates))
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    rows = list(iter_rows(samples, args.output_dir, link=not args.copy))
+    rederive = rederiver_from_args(args)
+    rows = list(iter_rows(samples, args.output_dir, link=not args.copy, rederive=rederive))
     metadata_paths = write_metadata(rows, args.output_dir)
+    if rederive is not None:
+        changes_path = rederive.write_changes(args.output_dir)
+        logger.info(
+            "Re-derived references: %d sample(s) changed%s, %d kept as stored (no metadata to work from)",
+            len(rederive.changes),
+            f", see {changes_path}" if changes_path else "",
+            len(rederive.skipped),
+        )
     readme_path = write_readme(args.output_dir, args.repo_id, rows)
     duplicates_path = write_duplicates(duplicates, args.output_dir)
     largest = max(int(row["video_size_bytes"]) for row in rows)

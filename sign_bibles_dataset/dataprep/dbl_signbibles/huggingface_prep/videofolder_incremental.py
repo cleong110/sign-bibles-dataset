@@ -12,11 +12,13 @@ more than one batch of shards (default 30 GB, at least the largest shard, ~31 GB
    ``plan.parquet``, ``plan.json`` and ``duplicates.csv`` to the work folder. Reads headers
    only, so it takes minutes, and it can be rerun.
 2. ``run``: for each batch of shards not yet in ``done.txt``, download the planned files with
-   range requests (a cut download resumes), convert them with ``webdataset_to_videofolder``,
-   upload the batch as one commit, add its shards to ``done.txt`` and delete it. Stop it at any
+   range requests (a cut download resumes), convert them with ``webdataset_to_videofolder``
+   (recomputing references and transcripts, unless ``--keep-hub-refs``; changes go to
+   ``rederived_changes.csv`` in the work folder), upload the batch as one commit, add its shards
+   to ``done.txt`` and delete it. Stop it at any
    time; the next ``run`` continues with the next batch.
-3. ``finish``: upload ``README.md`` (configs for every subset, project and split in the plan) and
-   ``duplicates.csv``.
+3. ``finish``: upload ``README.md`` (configs for every subset, project and split in the plan),
+   ``duplicates.csv`` and ``rederived_changes.csv``.
 
 With ``--local-dir`` instead of uploading, ``run`` and ``finish`` write the repo there (for tests,
 or for a machine that has the space).
@@ -40,13 +42,16 @@ from pathlib import Path, PurePosixPath
 import pandas as pd
 
 from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep import fetch_large_samples as fls
+from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.rederive import Rederiver
 from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.webdataset_to_videofolder import (
     METADATA_SUFFIX,
     SHARD_NAME,
     TRANSCRIPTS_SUFFIX,
     VIDEO_SUFFIX,
+    add_rederive_arguments,
     collect_samples,
     iter_rows,
+    rederiver_from_args,
     safe_name,
     sidecar_column,
     split_key_and_suffix,
@@ -59,6 +64,7 @@ logger = logging.getLogger(__name__)
 
 PLAN_COLUMNS = ["shard", "key", "name", "offset", "size", "source", "keep"]
 DEFAULT_BATCH_GB = 30.0
+CHANGES_NAME = "rederived_changes.csv"
 
 
 # --- plan -------------------------------------------------------------------------------
@@ -235,13 +241,25 @@ def fetch_batch(plan: pd.DataFrame, shards: list[str], info: dict, stage: Path, 
             )
 
 
-def convert_batch(stage: Path, output_dir: Path, info: dict) -> int:
+def convert_batch(stage: Path, output_dir: Path, info: dict, rederive: Rederiver | None = None) -> int:
     """Convert a fetched batch; returns the number of samples."""
     samples, _ = collect_samples([stage / "webdataset"], on_duplicate="error")  # the plan dropped repeats
     output_dir.mkdir(parents=True, exist_ok=True)
-    rows = list(iter_rows(samples, output_dir, link=True))
+    rows = list(iter_rows(samples, output_dir, link=True, rederive=rederive))
     write_metadata(rows, output_dir, sidecar_columns=info["sidecar_columns"])
     return len(rows)
+
+
+def append_changes(path: Path, changes: list[dict[str, object]]) -> None:
+    """Add a batch's re-derived changes to the work folder's running ``rederived_changes.csv``."""
+    if not changes:
+        return
+    new_file = not path.is_file()
+    with path.open("a", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(changes[0]))
+        if new_file:
+            writer.writeheader()
+        writer.writerows(sorted(changes, key=lambda change: str(change["key"])))
 
 
 def run(
@@ -253,6 +271,7 @@ def run(
     public: bool = False,
     token: str | None = None,
     workers: int = 4,
+    rederive: Rederiver | None = None,
 ) -> int:
     """Process batches until done (or ``max_batches``); returns the number of batches done now."""
     if (target_repo is None) == (local_dir is None):
@@ -273,7 +292,7 @@ def run(
         stage, batch_out = work_dir / "stage", work_dir / "batch"
         shutil.rmtree(batch_out, ignore_errors=True)  # a half-converted batch; the stage resumes
         fetch_batch(plan, shards, info, stage, workers=workers)
-        samples = convert_batch(stage, local_dir or batch_out, info)
+        samples = convert_batch(stage, local_dir or batch_out, info, rederive)
         if api is not None:
             api.upload_folder(
                 folder_path=str(batch_out),
@@ -281,6 +300,9 @@ def run(
                 repo_type="dataset",
                 commit_message=f"Add {len(shards)} shard(s): {shards[0]} .. {shards[-1]}",
             )
+        if rederive is not None:
+            append_changes(work_dir / CHANGES_NAME, rederive.changes)
+            rederive.changes.clear()
         with (work_dir / "done.txt").open("a", encoding="utf-8") as handle:
             handle.write("".join(f"{shard}\n" for shard in shards))
         shutil.rmtree(stage, ignore_errors=True)
@@ -301,6 +323,8 @@ def finish(work_dir: Path, target_repo: str, local_dir: Path | None = None, toke
     out.mkdir(parents=True, exist_ok=True)
     write_readme(out, target_repo, [json.loads(entry) for entry in info["layout"]])
     shutil.copy(work_dir / "duplicates.csv", out / "duplicates.csv")
+    if (work_dir / CHANGES_NAME).is_file():
+        shutil.copy(work_dir / CHANGES_NAME, out / CHANGES_NAME)
     if local_dir is None:
         from huggingface_hub import HfApi
 
@@ -308,7 +332,7 @@ def finish(work_dir: Path, target_repo: str, local_dir: Path | None = None, toke
             folder_path=str(out),
             repo_id=target_repo,
             repo_type="dataset",
-            commit_message="Add README.md and duplicates.csv",
+            commit_message="Add README.md, duplicates.csv and rederived_changes.csv",
         )
     return out
 
@@ -333,6 +357,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     run_cmd.add_argument("--max-batches", type=int, help="Stop after this many batches")
     run_cmd.add_argument("--public", action="store_true", help="Create the repo as public (default: private)")
     run_cmd.add_argument("--workers", type=int, default=4, help="Shards downloaded at once")
+    add_rederive_arguments(run_cmd)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -348,6 +373,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.public,
             args.token,
             args.workers,
+            rederiver_from_args(args),
         )
     else:
         if not args.target_repo:
