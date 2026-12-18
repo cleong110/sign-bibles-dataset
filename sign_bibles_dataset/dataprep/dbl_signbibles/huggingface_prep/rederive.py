@@ -233,10 +233,27 @@ class Rederiver:
         return path
 
 
+def _default_dir(given: Path | None, default: Path, what: str) -> Path | None:
+    """``given`` if set, else ``default`` if it exists; warns when neither gives a folder."""
+    if given is not None:
+        if not given.is_dir():
+            raise FileNotFoundError(f"{what} folder not found: {given}")
+        return given
+    if default.is_dir():
+        return default
+    # e.g. a non-editable install, which has no data/ folder: the build would silently lose every fix in it
+    logger.warning("No %s folder at %s; recomputing without %s", what, default, what)
+    return None
+
+
 def default_rederiver(overrides_dir: Path | None = None, segments_dir: Path | None = None) -> Rederiver:
-    """A ``Rederiver`` using the given folders, else the repository's ``data/`` folders where they exist."""
-    if overrides_dir is None and DEFAULT_OVERRIDES_DIR.is_dir():
-        overrides_dir = DEFAULT_OVERRIDES_DIR
-    if segments_dir is None and DEFAULT_SEGMENTS_DIR.is_dir():
-        segments_dir = DEFAULT_SEGMENTS_DIR
-    return Rederiver(overrides_dir=overrides_dir, segments_dir=segments_dir)
+    """
+    A ``Rederiver`` using the given folders, else the repository's ``data/`` folders where they exist.
+
+    A folder that was given but does not exist is an error. A missing default folder is logged as a
+    warning, since a run from a non-editable install (no ``data/``) would otherwise drop the fixes quietly.
+    """
+    return Rederiver(
+        overrides_dir=_default_dir(overrides_dir, DEFAULT_OVERRIDES_DIR, "reference overrides"),
+        segments_dir=_default_dir(segments_dir, DEFAULT_SEGMENTS_DIR, "verse-segment annotations"),
+    )

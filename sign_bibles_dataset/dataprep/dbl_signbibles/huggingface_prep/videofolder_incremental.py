@@ -312,6 +312,23 @@ def run(
     return count
 
 
+def write_deduplicated_changes(source: Path, destination: Path) -> None:
+    """
+    Copy the running ``rederived_changes.csv``, one row per key (the last one), sorted by key.
+
+    A batch that was uploaded but stopped before ``done.txt`` was written is converted again by the
+    next ``run``, which appends its changes a second time.
+    """
+    with source.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = reader.fieldnames or []
+        rows = {row["key"]: row for row in reader}
+    with destination.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows[key] for key in sorted(rows))
+
+
 def finish(work_dir: Path, target_repo: str, local_dir: Path | None = None, token: str | None = None) -> Path:
     """Write README.md and duplicates.csv for the whole plan (and upload them unless ``local_dir``)."""
     info = json.loads((work_dir / "plan.json").read_text(encoding="utf-8"))
@@ -324,7 +341,7 @@ def finish(work_dir: Path, target_repo: str, local_dir: Path | None = None, toke
     write_readme(out, target_repo, [json.loads(entry) for entry in info["layout"]])
     shutil.copy(work_dir / "duplicates.csv", out / "duplicates.csv")
     if (work_dir / CHANGES_NAME).is_file():
-        shutil.copy(work_dir / CHANGES_NAME, out / CHANGES_NAME)
+        write_deduplicated_changes(work_dir / CHANGES_NAME, out / CHANGES_NAME)
     if local_dir is None:
         from huggingface_hub import HfApi
 
