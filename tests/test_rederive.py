@@ -13,14 +13,19 @@ from sign_bibles_dataset.dataprep.dbl_signbibles.ebible_utils.vref_lookup import
     load_bible_lines,
     load_vref_map,
 )
+from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep import rederive as rederive_module
 from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.rederive import (
     BSB_TRANSCRIPT_INFO,
     Rederiver,
+    default_rederiver,
     project_slug,
     segments_from_rows,
     video_stem,
 )
-from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.videofolder_incremental import append_changes
+from sign_bibles_dataset.dataprep.dbl_signbibles.huggingface_prep.videofolder_incremental import (
+    append_changes,
+    write_deduplicated_changes,
+)
 
 PROJECT = "Chronological Bible Translation in Kenyan Sign Language"
 SLUG = "chronological_bible_translation_in_kenyan_sign_language"
@@ -211,3 +216,32 @@ def test_changes_are_written_and_appended(tmp_path: Path):
     append_changes(running, [])
     rows = list(csv.DictReader(running.open(encoding="utf-8")))
     assert sorted(row["key"] for row in rows) == [key("a"), key("b")]
+
+
+def test_default_rederiver_warns_without_data_folders(tmp_path: Path, monkeypatch, caplog):
+    monkeypatch.setattr(rederive_module, "DEFAULT_OVERRIDES_DIR", tmp_path / "missing_overrides")
+    monkeypatch.setattr(rederive_module, "DEFAULT_SEGMENTS_DIR", tmp_path / "missing_segments")
+    with caplog.at_level("WARNING", logger=rederive_module.__name__):
+        rederive = default_rederiver()
+    assert rederive.overrides_dir is None and rederive.segments_dir is None
+    assert "No reference overrides folder" in caplog.text
+    assert "No verse-segment annotations folder" in caplog.text
+
+
+def test_default_rederiver_rejects_a_given_folder_that_is_missing(tmp_path: Path):
+    with pytest.raises(FileNotFoundError, match="reference overrides"):
+        default_rederiver(overrides_dir=tmp_path / "typo")
+    with pytest.raises(FileNotFoundError, match="verse-segment annotations"):
+        default_rederiver(segments_dir=tmp_path / "typo")
+
+
+def test_finish_keeps_one_change_row_per_key(tmp_path: Path):
+    rederive = Rederiver()
+    rederive(key("b"), SUBSET, metadata("MRK 8:31-1"), "[]")
+    rederive(key("a"), SUBSET, metadata("DAN 5:31"), whole_video("DAN 5:31", [0]))
+    running = tmp_path / "running.csv"
+    append_changes(running, rederive.changes)
+    append_changes(running, rederive.changes[:1])  # a batch converted again after an interrupted run
+    final = tmp_path / "final.csv"
+    write_deduplicated_changes(running, final)
+    assert [row["key"] for row in csv.DictReader(final.open(encoding="utf-8"))] == [key("a"), key("b")]
